@@ -908,6 +908,34 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
     const single = point.slots.length === 1;
     content.append(node('h3', single ? 'Фотослот' : 'Фотослоты · ' + point.slots.length));
     content.append(node('p', 'Объект АСУ ОДС: ' + point.sourceId + ' · ' + point.district, 'pin-note'));
+    const idBox = node('div', '', 'pin-actions');
+    const idField = node('input');
+    idField.type = 'text';
+    idField.readOnly = true;
+    idField.value = point.id;
+    idField.setAttribute('aria-label', 'ID точки ДТС');
+    idField.style.cssText = 'width:100%;min-width:0;box-sizing:border-box;font:inherit;user-select:text;-webkit-user-select:text';
+    idField.addEventListener('click', event => { event.stopPropagation(); idField.select(); });
+    const copyId = node('button', 'Копировать ID точки');
+    copyId.type = 'button';
+    copyId.addEventListener('click', async event => {
+      event.stopPropagation();
+      let copied = false;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(point.id);
+          copied = true;
+        }
+      } catch (_) { /* use selection fallback */ }
+      if (!copied) {
+        idField.focus();
+        idField.select();
+        try { copied = document.execCommand('copy'); } catch (_) { /* leave selected */ }
+      }
+      copyId.textContent = copied ? 'ID скопирован' : 'Выделен ID — Ctrl+C';
+    });
+    idBox.append(idField, copyId);
+    content.append(idBox);
     if (editor && canEdit()) content.append(node('p', single
       ? 'Перетащите точку или поверните стрелку за круглую ручку. Правки сохраняются автоматически.'
       : 'Перетащите маркер, чтобы перенести точку. Для поворота выберите фотослот и потяните за ручку стрелки. Правки сохраняются автоматически.', 'pin-note'));
