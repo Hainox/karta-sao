@@ -172,6 +172,7 @@
         <button class="mode" type="button" role="tab" data-mode="sidewalks">Тротуары Дворы</button>
         <button class="mode" type="button" role="tab" data-mode="odh-sidewalks">Тротуары ОДХ</button>
         <button class="mode" type="button" role="tab" data-mode="yard-paths">ДТС</button>
+        <button class="mode" type="button" role="tab" data-mode="stairs">Лестницы</button>
         <button class="mode" type="button" role="tab" data-mode="parks">Парковые территории</button>
       </div>
       <section id="parkWorkspace" class="park-workspace" aria-labelledby="parkHeading" hidden>
@@ -341,6 +342,18 @@
       title: (row) => 'ДТС · ' + row.label, snapshot: 'Кадр дорожки ',
       mapLink: (row) => (DISTRICT_SLUGS[row.district] || 'index') + '.html?yardPath=' + encodeURIComponent(row.source_point_id)
         + '&yardFrame=' + encodeURIComponent(row.point_id),
+    };
+    const stairBase = '/api/object-photo-points/stairs/district';
+    MODES.stairs = {
+      ...MODES['yard-paths'],
+      base: stairBase,
+      photo: (frame, photo) => stairBase + avdFramePhoto(frame, photo),
+      preview: (frame, photo) => stairBase + avdFramePhoto(frame, photo) + '/preview',
+      reportFile: 'Svod_foto_lestnicy_SAO_',
+      noun: 'лестниц', listNoun: 'Лестниц', open: 'Открыть лестницу →',
+      title: (row) => 'Лестница · ' + row.label, snapshot: 'Фото лестницы ',
+      describe: (row) => 'Один фотослот',
+      mapLink: (row) => (DISTRICT_SLUGS[row.district] || 'index') + '.html?stairPoint=' + encodeURIComponent(row.source_point_id),
     };
     const parkBase = '/api/object-photo-points/parks';
     function parkReference(park) {

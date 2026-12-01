@@ -10,6 +10,7 @@ window.initSidewalkShootLayer = function ({ map, slug, district, apiRequest, esc
   const API = '/object-photo-points/sidewalks';
   const testLayer = initSidewalkTestLayer({ container, map, card, district, apiRequest, centerSelection, popover, getUser, editor, arrowSvg, preparePointPhoto });
   const yardPathLayer = initYardPathLayer({ container, map, card, district, apiRequest, centerSelection, popover, getUser, editor, arrowSvg, preparePointPhoto });
+  const stairLayer = initStairLayer({ container, map, card, district, apiRequest, centerSelection, popover, getUser, preparePointPhoto, editor });
   const parkLayer = window.initParkDigitizationLayer?.({
     container, map, card, district, apiRequest, centerSelection, popover, getUser, arrowSvg, preparePointPhoto,
     bearing, featureStyle, exitOtherEditing,
@@ -349,7 +350,7 @@ window.initSidewalkShootLayer = function ({ map, slug, district, apiRequest, esc
     isParkPicking: () => parkLayer?.isPicking(),
     cancelParkPicking: () => parkLayer?.cancelPicking(),
     createYardPathPoint: options => yardPathLayer.createPoint(options),
-    setYardPathVisible: on => yardPathLayer.setVisible(on),
+    setYardPathVisible: on => { yardPathLayer.setVisible(on); stairLayer.setVisible(on); },
     setVisible(on) {
       testLayer.setVisible(on);
       yardPathLayer.setVisible(on);
@@ -1272,4 +1273,59 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
       }
     },
   };
+}
+
+
+// Stair photo digitization: exactly one photo per registry object, no bearing.
+function initStairLayer({container,map,card,district,apiRequest,centerSelection,popover,getUser,preparePointPhoto,editor}) {
+  const base='/object-photo-points/stairs', color='#167d9a';
+  const labels={empty:'Нет фото',pending:'На проверке',accepted:'Принято',rework:'На доработке'};
+  const colors={empty:color,pending:'#ffcb00',accepted:'#0c7a5a',rework:'#d7193f'};
+  const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
+  const pref=()=>getUser()?.role==='prefecture_admin';
+  const uploadAllowed=()=>['district_editor','dpsp_district_editor'].includes(getUser()?.role)&&getUser()?.district===district;
+  const allowed=()=>pref()||uploadAllowed();
+  const layer=node('div');layer.id='stairDigitizationLayer';layer.hidden=true;
+  const label=node('label','','layer-row off'), check=node('input'), swatch=node('span','','swatch'), count=node('span','—','count');
+  check.type='checkbox';swatch.style.background=color;
+  label.append(check,swatch,node('span','Оцифровка Лестниц','label'),count);
+  const hint=node('div','Одна лестница — одно фото.','shoot-hint');hint.setAttribute('role','status');
+  const list=node('details','','shoot-list-box'), search=node('input'), rows=node('div','','shoot-list');
+  search.type='search';search.placeholder='ID или адрес лестницы';search.setAttribute('aria-label','Поиск лестниц');list.hidden=true;
+  list.append(node('summary','Список лестниц'),search,rows);layer.append(label,hint,list);container.after(layer);
+  let points=[], markers=new Map(), request=null, active=null, link=new URLSearchParams(location.search).get('stairPoint');
+  function clear(){if(active?.url)URL.revokeObjectURL(active.url);active=null;}
+  popover.onClose?.(clear);
+  new MutationObserver(()=>{if(active&&!card.contains(active.content))clear();}).observe(card,{childList:true});
+  function paint(p){const v=markers.get(p.id);if(!v)return;const status=p.slots[0].status||'empty';v.dot.style.background=colors[status]||color;v.el.dataset.photoState=status;v.el.title='Лестница '+p.sourceId+' · '+p.street+' · '+labels[status];v.el.setAttribute('aria-label',v.el.title);}
+  function renderRows(){const q=search.value.trim().toLocaleLowerCase('ru');rows.replaceChildren();for(const p of points){if(q&&![p.id,p.sourceId,p.street,p.parent].join(' ').toLocaleLowerCase('ru').includes(q))continue;const b=node('button','','shoot-item');b.type='button';b.style.cssText='width:100%;text-align:left;background:white';b.dataset.stairId=p.id;b.append(node('b',p.sourceId),node('span',p.street),node('span',labels[p.slots[0].status||'empty'],'chip'));b.onclick=()=>open(p);rows.append(b);}if(!rows.childElementCount)rows.textContent='Лестницы не найдены.';}
+  function open(p){
+    if(!allowed()||!check.checked)return;
+    clear();editor?.clear();centerSelection(p.coordinates,18);
+    popover.open({coordinates:p.coordinates,kind:'sidewalk',title:'Лестница '+p.sourceId,subtitle:'Оцифровка Лестниц · '+p.district,editing:false});
+    const content=node('section','','pin-section'), slot=p.slots[0], frame=base+'/district/frames/'+encodeURIComponent(slot.id);
+    content.append(node('h3','Фотослот'),node('p','Адрес: '+p.street,'pin-note'),node('p','Родительский объект: '+(p.parent||'—'),'pin-note'),node('p','Баланс: '+(p.sourceBalance||p.balance),'pin-note'));
+    const idField=node('input');idField.type='text';idField.readOnly=true;idField.value=p.sourceId;idField.setAttribute('aria-label','ID лестницы');idField.style.cssText='width:100%;user-select:text';
+    idField.onclick=()=>idField.select();const copy=node('button','Копировать ID');copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(p.sourceId);copy.textContent='ID скопирован';}catch{ idField.select();copy.textContent=document.execCommand('copy')?'ID скопирован':'Нажмите Ctrl+C';}};
+    const actions=node('div','','pin-actions');actions.append(idField,copy);content.append(actions);
+    const panel=node('div');content.append(panel);card.replaceChildren(content);
+    const current={content,url:null,point:p};active=current;
+    function photo(){
+      if(active!==current)return;if(current.url){URL.revokeObjectURL(current.url);current.url=null;}
+      panel.replaceChildren();
+      const info=node('p',labels[slot.status||'empty'],'pin-note');info.setAttribute('role','status');panel.append(info);
+      if(slot.comment)panel.append(node('p','Что исправить: '+slot.comment,'pin-note'));
+      if(slot.photoId){const preview=node('div');panel.append(preview);apiRequest(frame+'/photos/'+encodeURIComponent(slot.photoId)).then(r=>r.blob()).then(blob=>{if(active!==current||!preview.isConnected)return;current.url=URL.createObjectURL(blob);const img=node('img');img.alt='Фото лестницы';img.style.cssText='display:block;max-width:100%;max-height:300px;object-fit:contain;cursor:zoom-in';img.src=current.url;img.onclick=()=>{const dialog=node('dialog');const large=node('img');large.src=img.src;large.style.cssText='max-width:90vw;max-height:85vh';const close=node('button','Закрыть');close.onclick=()=>dialog.close();dialog.append(large,close);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();};preview.append(img);}).catch(()=>{if(preview.isConnected)preview.textContent='Не удалось открыть фото.';});}
+      if(uploadAllowed()&&['empty','rework'].includes(slot.status||'empty')){
+        const input=node('input'), btn=node('button','Загрузить фото','primary');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.hidden=true;btn.type='button';btn.onclick=()=>input.click();
+        input.onchange=async()=>{if(!input.files[0]||active!==current||!uploadAllowed())return;btn.disabled=true;info.textContent='Отправляем фото…';try{const file=await preparePointPhoto(input.files[0]);if(!uploadAllowed())return;const r=await apiRequest(frame+'/photo',{method:'PUT',headers:{'Content-Type':file.type,'X-Photo-Filename':encodeURIComponent(file.name)},body:file});const {photo:saved}=await r.json();Object.assign(slot,{status:saved.status,photoId:saved.id,comment:''});paint(p);renderRows();if(active===current)photo();}catch(e){if(active===current)info.textContent='Фото не отправлено: '+e.message;}finally{btn.disabled=false;input.value='';}};
+        panel.append(input,btn);
+      }
+    }
+    photo();
+  }
+  function stop(){request?.abort();request=null;if(active&&card.contains(active.content))popover.close();clear();for(const v of markers.values())map.removeChild(v.marker);markers.clear();points=[];list.hidden=true;rows.replaceChildren();}
+  async function load(){stop();label.classList.toggle('off',!check.checked);if(!check.checked||!allowed())return;const controller=new AbortController();request=controller;hint.textContent='Загружаем лестницы…';try{const r=await apiRequest(base+(pref()?'?district='+encodeURIComponent(district):'/district'),{signal:controller.signal});const data=await r.json();if(request!==controller||!allowed()||!check.checked)return;points=data.points;for(const p of points){const el=node('button','','shoot-marker stair-shoot');el.type='button';el.dataset.stairId=p.id;const dot=node('span','','shoot-dot');dot.style.cssText='left:-8px;top:-8px;width:16px;height:16px;border:2px solid white;box-shadow:0 0 0 1px #164c60';el.append(dot);el.onclick=e=>{e.stopPropagation();open(p);};const marker=new window.ymaps3.YMapMarker({coordinates:p.coordinates,zIndex:42},el);map.addChild(marker);markers.set(p.id,{marker,el,dot});paint(p);}count.textContent=points.length.toLocaleString('ru-RU');hint.textContent=points.length+' лестниц · '+points.length+' фотослотов. Выберите точку.';list.hidden=false;renderRows();if(link){const p=points.find(p=>p.id===link||p.sourceId===link);link=null;if(p)open(p);}}catch(e){if(request===controller){hint.textContent='Не удалось загрузить лестницы: '+e.message;check.checked=false;label.classList.add('off');}}finally{if(request===controller)request=null;}}
+  check.onchange=()=>void load();search.oninput=renderRows;
+  return {setVisible(on){layer.hidden=!on||!allowed();if(layer.hidden){stop();check.checked=false;label.classList.add('off');count.textContent='—';}else if(link&&!check.checked){check.checked=true;void load();}}};
 }
