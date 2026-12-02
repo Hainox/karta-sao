@@ -1,4 +1,4 @@
-import { acceptedPhotoBytes, mountAcceptedPhotoExport } from './accepted-photo-export.js';
+import { mountAcceptedPhotoExport } from './accepted-photo-export.js';
 import express from 'express';
 import { resizeJpeg } from '../image-resize.js';
 import { randomUUID } from 'node:crypto';
@@ -35,7 +35,7 @@ export async function renderPreview(bytes, options = {}) {
 export const loadSidewalkPhotos = async pool => {
   const { rows } = await pool.query(`SELECT DISTINCT ON (frame_id)
     frame_id, id, status, photo_filename, uploaded_at, review_comment, reviewed_at
-    FROM yard_path_slot_photos ORDER BY frame_id, (status <> 'rejected') DESC, uploaded_at DESC, id DESC`);
+    FROM yard_path_slot_photos WHERE archived_at IS NULL ORDER BY frame_id, (status <> 'rejected') DESC, uploaded_at DESC, id DESC`);
   return new Map(rows.map(row => [row.frame_id, row]));
 };
 /** Статус слота для слоя и карты: отклонённое фото показывает «на доработке». */
@@ -96,7 +96,7 @@ export function createAvdSidewalkPhotosRouter({ authenticate, pool, loadCatalog,
   if (isDistrict) mountDistrictPhotoArchive(router, {
     prefecture: prefectureOnly, prefix: 'sao-yard-paths', allowAvd: true,
     loadRows: async req => (await loadQueueRows(req)).rows,
-    loadPhoto: entry => pool.query('SELECT photo_bytes FROM yard_path_slot_photos WHERE id = $1 AND frame_id = $2', [entry.photoId, entry.pointId]).then(result => result.rows[0]?.photo_bytes),
+    loadPhoto: entry => pool.query('SELECT photo_bytes FROM yard_path_slot_photos WHERE id = $1 AND frame_id = $2 AND archived_at IS NULL', [entry.photoId, entry.pointId]).then(result => result.rows[0]?.photo_bytes),
   });
 
   const findFrame = async (id, req) => {
@@ -144,15 +144,19 @@ export function createAvdSidewalkPhotosRouter({ authenticate, pool, loadCatalog,
   mountAcceptedPhotoExport(router, {
     prefecture: prefectureOnly, category: 'Пешеходные дорожки',
     loadRows: async req => (await loadQueueRows(req)).rows,
-    loadPhoto: row => acceptedPhotoBytes(pool, row, 'yard_path_slot_photos', 'frame_id'),
+    loadPhoto: row => pool.query("SELECT photo_bytes FROM yard_path_slot_photos WHERE id=$1 AND frame_id=$2 AND status='accepted' AND archived_at IS NULL", [row.photo_id, row.point_id]).then(result => result.rows[0]?.photo_bytes),
   });
   router.get('/queue', prefectureOnly, async (req, res, next) => {
     try {
       const { catalog, rows } = await loadQueueRows(req);
       const queue = districtQueueFromRows(rows);
+      queue.accepted = rows.filter(row => row.photo_status === 'accepted').map(row => ({
+        ...row, status: 'accepted'
+      }));
+      queue.empty = rows.filter(row => !row.photo_status && !row.rejected_photo_id).map(row => ({ ...row, status: 'empty' }));
       const noSidewalk = new Map(rows.map(row => [row.point_id, row.no_sidewalk]));
       const withPoint = row => ({ ...row, source_point_id: framesFor(catalog).get(row.point_id).id, district_raw: framesFor(catalog).get(row.point_id).district, no_sidewalk: noSidewalk.get(row.point_id) === true });
-      res.json({ ...queue, pending: queue.pending.map(withPoint), rework: queue.rework.map(withPoint) });
+      res.json({ ...queue, pending: queue.pending.map(withPoint), rework: queue.rework.map(withPoint), accepted: queue.accepted.map(withPoint), empty: queue.empty.map(withPoint) });
     } catch (error) { next(error); }
   });
 
@@ -179,7 +183,7 @@ export function createAvdSidewalkPhotosRouter({ authenticate, pool, loadCatalog,
     try {
       const { frameId, photoId } = req.params;
       if (!UUID.test(photoId) || !await findFrame(frameId, req)) return noFrame(res);
-      const { rows } = await pool.query('SELECT photo_bytes, photo_mime_type FROM yard_path_slot_photos WHERE frame_id = $1 AND id = $2', [frameId, photoId]);
+      const { rows } = await pool.query('SELECT photo_bytes, photo_mime_type FROM yard_path_slot_photos WHERE frame_id = $1 AND id = $2 AND archived_at IS NULL', [frameId, photoId]);
       if (!rows[0]) return res.status(404).json({ error: 'Фото не найдено.' });
       // photo_id неизменяем: один и тот же URL всегда отдаёт один и тот же файл,
       // поэтому браузер может держать его сутки и не качать при возврате назад.
@@ -195,14 +199,14 @@ export function createAvdSidewalkPhotosRouter({ authenticate, pool, loadCatalog,
       const { frameId, photoId } = req.params;
       if (!UUID.test(photoId) || !await findFrame(frameId, req)) return noFrame(res);
       const cached = await pool.query(
-        'SELECT photo_bytes, photo_mime_type FROM yard_path_photo_previews WHERE photo_id = $1', [photoId]);
+        'SELECT p.photo_bytes, p.photo_mime_type FROM yard_path_photo_previews p JOIN yard_path_slot_photos f ON f.id=p.photo_id WHERE p.photo_id = $1 AND f.frame_id = $2 AND f.archived_at IS NULL', [photoId, frameId]);
       if (cached.rows[0]) {
         return res.set('Cache-Control', 'private, max-age=86400, immutable')
           .set('X-Content-Type-Options', 'nosniff')
           .type(cached.rows[0].photo_mime_type).send(cached.rows[0].photo_bytes);
       }
       const { rows } = await pool.query(
-        'SELECT photo_bytes FROM yard_path_slot_photos WHERE frame_id = $1 AND id = $2', [frameId, photoId]);
+        'SELECT photo_bytes FROM yard_path_slot_photos WHERE frame_id = $1 AND id = $2 AND archived_at IS NULL', [frameId, photoId]);
       if (!rows[0]) return res.status(404).json({ error: 'Фото не найдено.' });
       let preview;
       try {
@@ -231,6 +235,7 @@ export function createAvdSidewalkPhotosRouter({ authenticate, pool, loadCatalog,
       const valid = validatePhotoUpload(req.body, req.get('content-type'));
       if (!valid.valid) return res.status(422).json({ error: valid.error });
       const photo = await transaction(async client => {
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))', ['yard_path_slot_photos', frameId]);
         const { rows } = await client.query(`INSERT INTO yard_path_slot_photos
           (id, frame_id, status, photo_bytes, photo_mime_type, photo_filename, photo_size, uploaded_by)
           VALUES ($1,$2,'pending',$3,$4,$5,$6,$7) RETURNING id, status`,
@@ -254,15 +259,43 @@ export function createAvdSidewalkPhotosRouter({ authenticate, pool, loadCatalog,
       if (!validation.valid) return res.status(422).json({ error: validation.error });
       const { decision, comment } = validation.value;
       const photo = await transaction(async client => {
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))', ['yard_path_slot_photos', frameId]);
         const { rows } = await client.query(`UPDATE yard_path_slot_photos
           SET status = $3, review_comment = $4, reviewed_by = $5, reviewed_at = now()
-          WHERE frame_id = $1 AND id = $2 AND status = 'pending' RETURNING id, status`,
+          WHERE frame_id = $1 AND id = $2 AND status = 'pending' AND archived_at IS NULL RETURNING id, status`,
         [frameId, photoId, decision, comment, req.user.id]);
         if (rows[0]) await audit(client, req, 'yard_path_photo_reviewed', point.id, { frameId, photoId, decision });
         return rows[0];
       });
       if (!photo) return res.status(409).json({ error: 'Снимок уже проверен или не относится к этому фотослоту.' });
       res.json({ photo });
+    } catch (error) { next(error); }
+  });
+  // Reset the current slot without deleting image bytes or review history.
+  router.post('/frames/:frameId/photos/:photoId/archive', prefectureOnly, async (req, res, next) => {
+    try {
+      const { frameId, photoId } = req.params;
+      const point = await findFrame(frameId, req);
+      if (!point || !UUID.test(photoId)) return noFrame(res);
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+      if (!reason || reason.length > 2000) return res.status(422).json({ error: 'Укажите причину снятия фото (до 2000 символов).' });
+      const result = await transaction(async client => {
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))', ['yard_path_slot_photos', frameId]);
+        const current = await client.query(`SELECT id, status FROM yard_path_slot_photos
+          WHERE frame_id=$1 AND archived_at IS NULL
+          ORDER BY (status <> 'rejected') DESC, uploaded_at DESC, id DESC LIMIT 1 FOR UPDATE`, [frameId]);
+        if (current.rows[0]?.id !== photoId) return null;
+        // Archive every prior unarchived photo in this slot, so an older rejected
+        // image cannot become the current photo after removal.
+        const { rows } = await client.query(`UPDATE yard_path_slot_photos
+          SET archived_at=now(), archived_by=$2, archive_reason=$3
+          WHERE frame_id=$1 AND archived_at IS NULL RETURNING id, status`, [frameId, req.user.id, reason]);
+        await audit(client, req, 'yard_path_photo_archived', point.id,
+          { frameId, photoId, reason, archived: rows });
+        return { status: 'empty', archivedCount: rows.length };
+      });
+      if (!result) return res.status(409).json({ error: 'Фото изменилось. Обновите карточку и проверьте снимок.' });
+      res.json(result);
     } catch (error) { next(error); }
   });
   return router;

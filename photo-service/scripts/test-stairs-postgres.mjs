@@ -5,7 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {createStairLayerRouter} from '../src/tpu-points/stair-layer.js';
 const pool=new Pool({connectionString:process.env.STAIR_TEST_DATABASE_URL});
 await pool.query('CREATE TABLE users(id text PRIMARY KEY); CREATE TABLE audit_log(actor_user_id text, action text, object_key text, metadata jsonb); INSERT INTO users VALUES (\'tester\')');
+await pool.query(await readFile(new URL('../migrations/034_yard_path_photos.sql',import.meta.url),'utf8'));
 await pool.query(await readFile(new URL('../migrations/038_stair_digitization.sql',import.meta.url),'utf8'));
+await pool.query(await readFile(new URL('../migrations/039_archive_wrong_photos.sql',import.meta.url),'utf8'));
 const app=express();app.use(express.json());app.use('/stairs',createStairLayerRouter({pool,authenticate(req,res,next){if(!req.get('x-role'))return res.sendStatus(401);req.user={id:'tester',role:req.get('x-role'),district:decodeURIComponent(req.get('x-district')||'')};next();}}));
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:err.message});});
 const server=app.listen(0);await new Promise(r=>server.once('listening',r));
@@ -34,6 +36,23 @@ try{
  q=await js('/district/queue');assert.equal(q.counts.accepted,1);assert.equal(q.counts.total,937);
  r=await req('/district/report.xlsx');assert.equal(r.status,200,await r.clone().text());assert.ok((await r.arrayBuffer()).byteLength>1000);
  r=await req('/district/accepted.xlsx');assert.equal(r.status,200,await r.clone().text());assert.ok((await r.arrayBuffer()).byteLength>1000);
+
+ const archive=(id,role=admin,reason='Фото перепутано')=>req('/district/frames/'+slot+'/photos/'+id+'/archive',role,district,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason})});
+ const oldId=(await pool.query("SELECT id FROM stair_slot_photos WHERE frame_id=$1 AND status='rejected'",[slot])).rows[0].id;
+ assert.equal((await archive(photo.id,ed)).status,403);
+ assert.equal((await archive(oldId)).status,409);
+ assert.equal((await archive(photo.id,admin,'')).status,422);
+ const archived=await archive(photo.id);assert.equal(archived.status,200,await archived.clone().text());assert.equal((await archived.json()).archivedCount,2);
+ const cleared=await js('/district/queue');assert.equal(cleared.counts.total,937);assert.equal(cleared.counts.accepted,0);assert.equal(cleared.counts.rework,0);assert.ok(cleared.empty.some(r=>r.point_id===slot));
+ assert.equal((await req('/district/frames/'+slot+'/photos/'+photo.id,ed,district)).status,404);
+ assert.equal((await req('/district/frames/'+slot+'/photos/'+photo.id+'/preview',ed,district)).status,404);
+ assert.equal((await archive(photo.id)).status,409);
+ const hist=await pool.query('SELECT id,status,archived_at,photo_bytes FROM stair_slot_photos WHERE frame_id=$1',[slot]);assert.equal(hist.rows.length,2);assert.ok(hist.rows.every(r=>r.archived_at&&r.photo_bytes.length>0));
+ const fresh=await upload(slot);assert.equal(fresh.status,201,await fresh.clone().text());const newId=(await fresh.json()).photo.id;
+ assert.equal((await archive(photo.id)).status,409);assert.equal((await archive(newId)).status,200);
+ assert.equal((await upload(slot)).status,201);
+ assert.equal((await pool.query("SELECT count(*)::int AS n FROM audit_log WHERE action='stair_photo_archived'")).rows[0].n,2);
+ console.log('PASS: stair photo archive, stale ID guard, access and reshoot');
  assert.equal((await req('/'+p.id,ed,district,{method:'DELETE'})).status,404);
  console.log('STAIR_INTEGRATION_OK',JSON.stringify({counts,queue:q.counts}));
 }finally{await new Promise(r=>server.close(r));await pool.end();}

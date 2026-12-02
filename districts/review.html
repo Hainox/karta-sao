@@ -210,6 +210,7 @@
       <div class="toolbar" id="reviewToolbar">
         <label id="districtFilterBox">Район<select id="districtFilter"><option value="">Все районы САО</option></select></label>
         <label id="kindFilterBox" hidden>Вид площадки<select id="kindFilter"><option value="">Детские и спортивные</option><option value="dp">Детские площадки</option><option value="sp">Спортивные площадки</option></select></label>
+        <label id="pointSearchBox" hidden>Поиск точки<input id="pointSearch" type="search" placeholder="ID или адрес" autocomplete="off"></label>
         <div class="tabs" id="reviewStatusTabs" role="tablist" aria-label="Статус фото">
           <button class="tab active" type="button" data-tab="pending" role="tab">На проверке<span class="park-tab-count" id="park-pending-count" aria-hidden="true"></span></button>
           <button class="tab" type="button" data-tab="rework" role="tab">На доработке<span class="park-tab-count" id="park-rework-count" aria-hidden="true"></span></button>
@@ -420,7 +421,7 @@
       el('logout').hidden = !user;
       el('sessionInfo').textContent = user ? (user.email || '') + (prefecture ? ' · Префектура' : ' · нет прав приёмки') : '';
       if (user && !prefecture) el('loginStatus').textContent = 'Эта учётная запись не может принимать фото. Войдите учётной записью префектуры.';
-      if (prefecture) load();
+      if (prefecture) { showMode(); load(); }
     }
 
     let noSidewalkGeneration = 0;
@@ -532,16 +533,19 @@
       }));
     }
 
+    function canArchivePhoto() { return ['yard-paths','stairs'].includes(state.mode) && api.user()?.role === 'prefecture_admin'; }
     function matchesFilters(row) {
       const district = el('districtFilter').value;
       const kind = state.mode === 'playgrounds' ? el('kindFilter').value : '';
       const park = state.mode === 'parks' ? el('parkFilter').value : '';
-      return (!district || row.district === district) && (!kind || row.kind === kind)
+      const query = canArchivePhoto() ? el('pointSearch').value.trim().toLocaleLowerCase('ru') : '';
+      const searchable = [row.label, row.source_point_id, row.point_id, row.object_id].filter(Boolean).join(' ').toLocaleLowerCase('ru');
+      return (!query || searchable.includes(query)) && (!district || row.district === district) && (!kind || row.kind === kind)
         && (state.mode !== 'parks' || (parkFilterIds.has(row.park_id) && (!park || row.park_id === park)));
     }
 
     function filteredRows(tab = state.tab) {
-      return state.queue[tab].filter(matchesFilters);
+      return (state.queue[tab] || []).filter(matchesFilters);
     }
 
     const TAB_PILLS = {
@@ -716,9 +720,9 @@
       queue.counts.pending = Math.max(0, queue.counts.pending - 1);
       if (decision === 'accepted') queue.counts.accepted += 1;
       else if (decision === 'rejected') queue.counts.rework += 1;
-      if (state.mode === 'parks') {
-        if (decision === 'accepted') queue.accepted.unshift({ ...row, reviewed_at: reviewedAt });
-        else queue.rework.unshift({ ...row, rejected_at: reviewedAt, rejected_comment: comment });
+      if (state.mode === 'parks' || canArchivePhoto()) {
+        if (decision === 'accepted') (queue.accepted ??= []).unshift({ ...row, status: 'accepted', reviewed_at: reviewedAt });
+        else queue.rework.unshift({ ...row, status: 'rework', rejected_at: reviewedAt, rejected_comment: comment });
       }
       renderCounts(); render();
     }
@@ -871,7 +875,32 @@
         title.append(make('span', 'pill empty-status', 'Без фото'));
         node.append(body);
       }
+      if (canArchivePhoto() && row.photo_id && ['pending','accepted','rework'].includes(kind)) {
+        const remove = make('button', 'danger', 'Убрать фото'); remove.type = 'button';
+        remove.onclick = () => archivePointPhoto(row);
+        body.append(remove, make('p', 'meta', 'Снимок будет снят с задания, точка сохранится. История фото останется в архиве.'));
+      }
       return node;
+    }
+
+    async function archivePointPhoto(row) {
+      if (!canArchivePhoto() || state.busy) return;
+      const reason = window.prompt('Причина снятия фото с точки ' + row.label + '\nТочка останется на карте, статус станет «Нет фото».', 'Фото перепутано');
+      if (reason == null || !reason.trim() || reason.trim().length > 2000) return;
+      if (!window.confirm('Снять именно этот снимок с задания?')) return;
+      const revision = state.revision;
+      lockReview(true);
+      let saved = false;
+      try {
+        await json(avdFramePhoto(row.point_id,row.photo_id)+'/archive', { method:'POST', body:JSON.stringify({reason:reason.trim()}) });
+        saved = true;
+        if (revision !== state.revision) return;
+        backToList();
+        await refreshQueue();
+        setStatus('listStatus', 'Фото снято. Точка сохранена.');
+      } catch (error) {
+        setStatus(saved?'listStatus':'objectStatus', (saved?'Фото снято, но не удалось обновить список: ':'Не удалось снять фото: ')+error.message, true);
+      } finally { lockReview(false); }
     }
 
     async function nextPoint() {
@@ -964,6 +993,7 @@
       render();
     }
     el('districtFilter').onchange = () => { fillParks(); filterList(); };
+    el('pointSearch').oninput = filterList;
     el('kindFilter').onchange = filterList;
     el('parkFilter').onchange = filterList;
     el('parkSearch').oninput = () => { fillParks(); filterList(); };
@@ -1010,8 +1040,11 @@
       el('objectMapLink').classList.toggle('park-action', parksMode);
       if (parksMode) el('parkDistrictMount').append(el('districtFilterBox'));
       else el('reviewToolbar').prepend(el('districtFilterBox'));
-      for (const button of document.querySelectorAll('.tab[data-park-only]')) button.hidden = !parksMode;
-      setTab(!parksMode && ['accepted', 'empty'].includes(state.tab) ? 'pending' : state.tab);
+      const photoAdminMode = canArchivePhoto();
+      el('pointSearchBox').hidden = !photoAdminMode;
+      el('pointSearch').value = '';
+      for (const button of document.querySelectorAll('.tab[data-park-only]')) button.hidden = !(parksMode || photoAdminMode);
+      setTab(!(parksMode || photoAdminMode) && ['accepted', 'empty'].includes(state.tab) ? 'pending' : state.tab);
       el('kindFilterBox').hidden = state.mode !== 'playgrounds';
       for (const id of ['exportAccepted', 'exportArchive', 'photoFromFilter', 'photoToFilter']) el(id).hidden = parksMode;
       // Сборка архива принадлежит вкладке, на которой её запустили. При смене
