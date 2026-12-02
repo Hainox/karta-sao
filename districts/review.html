@@ -284,7 +284,7 @@
     async function openReviewMap(row) {
       const generation = mapGeneration;
       try {
-        const { mountReviewMap } = await import('./review-map.mjs?v=20261105');
+        const { mountReviewMap } = await import('./review-map.mjs?v=20261202-resilient');
         if (generation !== mapGeneration) return null;
         return (reviewMap = mountReviewMap(document.getElementById('reviewMap'), row));
       } catch { return null; }
