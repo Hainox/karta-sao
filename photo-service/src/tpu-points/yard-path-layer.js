@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DISTRICTS, isPointWithinBoundary } from './validation.js';
 import { mediaRoot } from '../storage.js';
-import { createAvdSidewalkPhotosRouter, districtOwnsSidewalk, loadSidewalkPhotos, sidewalkSlotStatus, isAvdSidewalkPoint, isDistrictSidewalkEditor } from './yard-path-photos.js';
+import { createAvdSidewalkPhotosRouter, districtOwnsSidewalk, isAvdSidewalkEditor, loadSidewalkPhotos, sidewalkSlotStatus, isAvdSidewalkPoint, isDistrictSidewalkEditor } from './yard-path-photos.js';
 
 const DEFAULT_CATALOG = new URL('../../assets/yard-path-points.json', import.meta.url);
 
@@ -48,6 +48,7 @@ export const mergePoint = (point, edit) => {
   return {
     ...point,
     coordinates: edit?.coordinates || point.coordinates,
+    balance: edit?.balance || point.balance,
     ...(edit?.noSidewalk ? { noSidewalk: true } : {}),
     slots,
   };
@@ -155,6 +156,7 @@ export function createYardPathLayerRouter({ authenticate, boundary, pool, catalo
   const photos = { authenticate, pool, loadCatalog, loadEdits: async () => new Map(), mergePoint: point => point };
   
   router.use('/district', createAvdSidewalkPhotosRouter({ ...photos, scope: 'district' }));
+  router.use('/avd', createAvdSidewalkPhotosRouter({ ...photos, scope: 'avd' }));
   
 
   router.post('/', authenticate, prefecture, async (req, res, next) => {
@@ -220,12 +222,13 @@ export function createYardPathLayerRouter({ authenticate, boundary, pool, catalo
   });
 
   router.patch('/:pointId', authenticate, async (req, res, next) => {
-    const { coordinates, slotId, azimuth, noSidewalk } = req.body || {};
+    const { coordinates, slotId, azimuth, noSidewalk, balance } = req.body || {};
     const keys = Object.keys(req.body || {});
     const move = keys.length === 1 && keys[0] === 'coordinates';
     const rotate = keys.length === 2 && keys.includes('slotId') && keys.includes('azimuth');
     const mark = keys.length === 1 && keys[0] === 'noSidewalk' && typeof noSidewalk === 'boolean';
-    const avd = false;
+    const transfer = keys.length === 1 && keys[0] === "balance" && typeof balance === "string";
+    const avd = isAvdSidewalkEditor(req.user);
     const district = isDistrictSidewalkEditor(req.user);
     res.set('Cache-Control', 'private, no-store');
     if (req.user.role !== 'prefecture_admin' && !((avd || district) && mark)) {
@@ -237,7 +240,7 @@ export function createYardPathLayerRouter({ authenticate, boundary, pool, catalo
           || (boundary && !isPointWithinBoundary(coordinates, boundary))) {
         return res.status(400).json({ error: 'Точку можно передвинуть только в пределах САО.' });
       }
-    } else if (!mark && (!rotate || typeof slotId !== 'string' || !Number.isFinite(azimuth) || azimuth < 0 || azimuth >= 360)) {
+    } else if (!mark && !transfer && (!rotate || typeof slotId !== 'string' || !Number.isFinite(azimuth) || azimuth < 0 || azimuth >= 360)) {
       return res.status(400).json({ error: 'Передайте координаты, ID слота с азимутом от 0 до 360° (не включая 360°) или пометку «Нет дорожки».' });
     }
     try {
@@ -249,7 +252,8 @@ export function createYardPathLayerRouter({ authenticate, boundary, pool, catalo
       if (!point || (avd && !isAvdSidewalkPoint(point)) || (rotate && !point.slots.some(slot => slot.id === slotId))) {
         return res.status(404).json({ error: 'Точка или её фотослот не найдены.' });
       }
-      await saveEdit(point.id, current => move ? { ...current, coordinates }
+      if (transfer && (req.user.role !== "prefecture_admin" || (balance !== point.district && balance !== "АвД САО"))) return res.status(422).json({error:"Допустим баланс района или АвД САО."});
+      await saveEdit(point.id, current => transfer ? { ...current, balance } : move ? { ...current, coordinates }
         : mark ? { ...current, noSidewalk }
           : { ...current, angles: { ...current.angles, [slotId]: azimuth } });
       res.json({ point: (await loadCatalog()).byId.get(point.id) });

@@ -1,5 +1,4 @@
-const API = '/api/object-photo-points/sidewalk-test';
-const FRAMES = API + '/avd/frames/';
+const ENDPOINTS = {sidewalks:'/api/object-photo-points/sidewalk-test',dts:'/api/object-photo-points/yard-paths'};
 const STATES = { empty: 'Нет фото', pending: 'На проверке', accepted: 'Принято', rework: 'На доработке' };
 const PAGE = 40;
 const byId = (id) => document.getElementById(id);
@@ -52,6 +51,12 @@ async function preparePhoto(file) {
 
 export function mountAvdSidewalks({ map, ymaps, api }) {
   const panel = byId('sidewalks');
+  const type = byId('avdDigitizationType');
+  const query = new URLSearchParams(location.search);
+  if(query.get('mode')==='dts')type.value='dts';
+  let deepPoint=query.get('yardPath');
+  const apiBase = () => ENDPOINTS[type.value] || ENDPOINTS.sidewalks;
+  const missingLabel = () => type.value==='dts'?'Нет дорожки':'Нет тротуара';
   const status = byId('avdStatus');
   const card = byId('avdPoint');
   const controls = byId('avdControls');
@@ -90,7 +95,7 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
     const query = search.value.trim().toLowerCase();
     const matches = visiblePoints().filter(p => (p.id + ' ' + p.street).toLowerCase().includes(query));
     list.replaceChildren(...matches.slice(0, limit).map(point => button(
-      point.street + ' · ' + point.id + (point.noSidewalk ? ' · Нет тротуара' : ''),
+      point.street + ' · ' + point.id + (point.noSidewalk ? ' · '+missingLabel() : ''),
       () => openPoint(point),
     )));
     if (!matches.length) list.textContent = 'Подходящих точек нет.';
@@ -104,9 +109,10 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
     if (focus) map.update({ location: { center: point.coordinates, zoom: Math.max(17, map.zoom || 11), duration: 250 } });
     card.hidden = false;
     const content = element('div');
+    const API=apiBase(),FRAMES=API+'/avd/frames/';
     const slotActions = element('div');
     const details = element('div', 'Выберите фотослот, чтобы увидеть направление съёмки.');
-    const markStatus = element('p', point.noSidewalk ? 'На проверке: нет тротуара.' : '');
+    const markStatus = element('p', point.noSidewalk ? 'На проверке: '+missingLabel().toLowerCase()+'.' : '');
     markStatus.setAttribute('role', 'status');
     content.append(element('h3', point.street), element('p', point.district + ' · ' + point.id), slotActions, details);
 
@@ -153,7 +159,7 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
         feedback.textContent = 'Отправляем фото…';
         try {
           const body = await preparePhoto(file);
-          if (!access) return;
+          if (!access || selected!==point || apiBase()!==API) return;
           const response = await api.request(FRAMES + encodeURIComponent(slot.id) + '/photo', {
             method: 'PUT', body, headers: {
               'Content-Type': body.type, 'X-Photo-Filename': encodeURIComponent(file.name),
@@ -174,7 +180,7 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
       choice.setAttribute('aria-pressed', 'false');
       slotActions.append(choice);
     });
-    const mark = button(point.noSidewalk ? 'Снять пометку «Нет тротуара»' : 'Нет тротуара', async () => {
+    const mark = button(point.noSidewalk ? 'Снять пометку «'+missingLabel()+'»' : missingLabel(), async () => {
       if (mark.disabled || !access || selected !== point) return;
       mark.disabled = true;
       try {
@@ -219,7 +225,7 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
     dot.className = 'avd-dot' + (DOT_CLASSES[state] ? ' ' + DOT_CLASSES[state] : '')
       + (point.noSidewalk && state === 'empty' ? ' flagged' : '');
     dot.textContent = point.noSidewalk ? '!' : '';
-    dot.title = point.street + ' · ' + point.id + (point.noSidewalk && state === 'empty' ? ' · Нет тротуара' : STATE_TITLES[state] || '');
+    dot.title = point.street + ' · ' + point.id + (point.noSidewalk && state === 'empty' ? ' · '+missingLabel() : STATE_TITLES[state] || '');
     dot.setAttribute('aria-label', dot.title);
   }
 
@@ -238,7 +244,9 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
     }
   }
 
+  let drawVersion=0;
   async function draw() {
+    const version=++drawVersion;
     removeMarkers();
     if (!access || !toggle.checked) return;
     // На обзоре округа вместо тысяч DOM-маркеров показываем группы точек.
@@ -249,7 +257,7 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
       } else clusterModule = Promise.resolve(null);
     }
     const module = await clusterModule;
-    if (!access || !toggle.checked) return;
+    if (!access || !toggle.checked || version!==drawVersion) return;
     removeMarkers();
     const visible = visiblePoints();
     if (!module) {
@@ -285,7 +293,7 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
     status.textContent = 'Загружаем точки АвД САО…';
     retry.hidden = true;
     try {
-      const response = await api.request(API + '/avd', { signal: controller.signal });
+      const response = await api.request(apiBase() + '/avd', { signal: controller.signal });
       const payload = await response.json();
       if (!access || request !== controller) return;
       points = payload.points;
@@ -293,6 +301,7 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
       controls.hidden = false;
       renderList();
       await draw();
+      if(deepPoint){const point=points.find(p=>p.id===deepPoint);deepPoint=null;if(point)openPoint(point,point.slots[0]?.id);}
     } catch (error) {
       if (request !== controller || !access) return;
       status.textContent = 'Не удалось загрузить точки: ' + error.message;
@@ -300,6 +309,7 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
     }
   }
 
+  type.addEventListener('change',()=>{request?.abort();close();++drawVersion;removeMarkers();points=[];list.replaceChildren();controls.hidden=true;limit=PAGE;if(access)load();});
   retry.addEventListener('click', load);
   toggle.addEventListener('change', () => { if (!toggle.checked) close(); draw(); });
   search.addEventListener('input', () => { limit = PAGE; renderList(); });

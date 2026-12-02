@@ -1,4 +1,4 @@
-import { mountAvdSidewalks } from './sidewalks.mjs';
+import { mountAvdSidewalks } from './sidewalks.mjs?v=20261202-dts';
 
 const DISTRICTS = {
   'Аэропорт': 'aeroport', 'Беговой': 'begovoy', 'Бескудниковский': 'beskudnikovskiy',

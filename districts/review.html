@@ -340,7 +340,7 @@
       preview: (frame, photo) => yardPathBase + avdFramePhoto(frame, photo) + '/preview',
       reportFile: 'Svod_foto_dvorovye_dorozhki_SAO_',
       title: (row) => 'ДТС · ' + row.label, snapshot: 'Кадр дорожки ',
-      mapLink: (row) => (DISTRICT_SLUGS[row.district] || 'index') + '.html?yardPath=' + encodeURIComponent(row.source_point_id)
+      mapLink: (row) => ((DISTRICT_SLUGS[row.district_raw || row.district] || 'index') + '.html?yardPath=') + encodeURIComponent(row.source_point_id)
         + '&yardFrame=' + encodeURIComponent(row.point_id),
     };
     const stairBase = '/api/object-photo-points/stairs/district';
@@ -467,7 +467,7 @@
     function fillDistricts() {
       const select = el('districtFilter');
       const current = select.value;
-      const groups = new Set([...Object.keys(DISTRICT_SLUGS), ...state.queue.pending.map(row => row.district),
+      const groups = new Set([...Object.keys(DISTRICT_SLUGS), ...(state.mode==='yard-paths'?['АВД САО']:[]), ...state.queue.pending.map(row => row.district),
         ...state.queue.rework.map(row => row.district), ...(state.queue.parks || []).map(park => park.district)]);
       select.replaceChildren(new Option('Все районы САО', ''));
       for (const group of [...groups].sort((a, b) => a.localeCompare(b, 'ru'))) select.append(new Option(group, group));

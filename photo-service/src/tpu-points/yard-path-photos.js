@@ -3,7 +3,7 @@ import express from 'express';
 import { resizeJpeg } from '../image-resize.js';
 import { randomUUID } from 'node:crypto';
 import { DISTRICTS } from './validation.js';
-import { isAutodorAccount } from '../scope.js';
+import { isAutodorAccount, isAutodorHolder } from '../scope.js';
 import { safePhotoFilename, validatePhotoUpload } from './photo-markers.js';
 import { validateReview } from './object-slots.js';
 import { districtQueueFromRows, slotPointsForReport } from './district-point-photos.js';
@@ -14,7 +14,7 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const noFrame = (res) => res.status(404).json({ error: 'Фотослот не найден.' });
 export const isAvdSidewalkEditor = (user) => user.role === 'district_editor' && isAutodorAccount(user.district);
 // «Баланс» из последнего Excel. Правило для остановок и ДЭУ здесь не применяется.
-export const isAvdSidewalkPoint = (point) => isAutodorAccount(point.balance);
+export const isAvdSidewalkPoint = (point) => isAutodorHolder(point.balance);
 const districtOwner = balance => balance === 'ГБУ «Жилищник района Ховрино»' ? 'Ховрино' : balance;
 export const isDistrictSidewalkEditor = user => ['district_editor', 'dpsp_district_editor'].includes(user.role) && DISTRICTS.has(user.district);
 export const districtOwnsSidewalk = (user, point) => isDistrictSidewalkEditor(user) && districtOwner(point.balance) === user.district;
@@ -93,7 +93,7 @@ export function createAvdSidewalkPhotosRouter({ authenticate, pool, loadCatalog,
     ? next() : res.status(403).json({ error: 'Фотослот заполняет ответственный за точку.' });
   // Архив кадров тротуаров ОДХ: район (включая «АВД САО») → кадр → «координаты_N».
   if (isDistrict) mountDistrictPhotoArchive(router, {
-    prefecture: prefectureOnly, prefix: 'sao-yard-paths', allowAvd: false,
+    prefecture: prefectureOnly, prefix: 'sao-yard-paths', allowAvd: true,
     loadRows: async req => (await loadQueueRows(req)).rows,
     loadPhoto: entry => pool.query('SELECT photo_bytes FROM yard_path_slot_photos WHERE id = $1 AND frame_id = $2', [entry.photoId, entry.pointId]).then(result => result.rows[0]?.photo_bytes),
   });
@@ -150,7 +150,7 @@ export function createAvdSidewalkPhotosRouter({ authenticate, pool, loadCatalog,
       const { catalog, rows } = await loadQueueRows(req);
       const queue = districtQueueFromRows(rows);
       const noSidewalk = new Map(rows.map(row => [row.point_id, row.no_sidewalk]));
-      const withPoint = row => ({ ...row, source_point_id: framesFor(catalog).get(row.point_id).id, no_sidewalk: noSidewalk.get(row.point_id) === true });
+      const withPoint = row => ({ ...row, source_point_id: framesFor(catalog).get(row.point_id).id, district_raw: framesFor(catalog).get(row.point_id).district, no_sidewalk: noSidewalk.get(row.point_id) === true });
       res.json({ ...queue, pending: queue.pending.map(withPoint), rework: queue.rework.map(withPoint) });
     } catch (error) { next(error); }
   });

@@ -1096,6 +1096,20 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
     const markActions = node('div', '', 'pin-actions');
     markActions.append(mark);
     if (canEdit()) {
+      const holder = node('button', point.balance === 'АвД САО' ? 'Передать району' : 'Передать АвД САО');
+      holder.type='button';
+      holder.onclick=async()=>{
+        const balance=point.balance==='АвД САО'?point.district:'АвД САО';
+        if(!window.confirm('Изменить баланс точки '+point.id+' на «'+balance+'»? Фотослот и история сохранятся.'))return;
+        holder.disabled=true;
+        try{
+          const r=await apiRequest(base+'/'+encodeURIComponent(point.id),{method:'PATCH',body:JSON.stringify({balance})});
+          const {point:saved}=await r.json();point.balance=saved.balance;
+          holder.textContent=point.balance==='АвД САО'?'Передать району':'Передать АвД САО';
+          markStatus.textContent='Баланс: '+point.balance;
+        }catch(e){markStatus.textContent='Баланс не изменён: '+e.message;}finally{holder.disabled=false;}
+      };
+      markActions.append(holder);
       const removePoint = node('button', 'Удалить точку', 'danger');
       removePoint.type = 'button';
       removePoint.addEventListener('click', async () => {
