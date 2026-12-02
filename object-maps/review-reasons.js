@@ -111,7 +111,16 @@
   const DEFAULTS = forScope('general');
 
   /** Ставит список над полем комментария. Выбор дописывает причину в поле, текст можно поправить. */
-  function attach(textarea, { scope = "general" } = {}) {
+  const historyCache = new Map();
+  const keyOf = text => String(text).toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').replace(/[\s.!,;:]+$/u,'').trim();
+  function history(scope, load) {
+    const old = historyCache.get(scope);
+    if (old && Date.now()-old.at < 15000) return old.promise;
+    const promise = Promise.resolve().then(() => load(scope)).catch(() => { if(historyCache.get(scope)?.promise===promise)historyCache.delete(scope); return []; });
+    historyCache.set(scope,{at:Date.now(),promise});
+    return promise;
+  }
+  function attach(textarea, { scope = "general", load } = {}) {
     if (!textarea || textarea.previousElementSibling?.classList.contains('review-reason-picker')) return;
     const select = document.createElement('select');
     select.className = 'review-reason-picker';
@@ -120,8 +129,27 @@
     const head = new Option('Частые причины — выберите, текст можно дополнить…', '');
     select.append(head);
     textarea.before(select);
-    for (const { text } of forScope(scope)) {
-      select.append(new Option(text, text));
+    function populate(list) {
+      const current = select.value;
+      const used = new Set();
+      select.replaceChildren(head);
+      const learned = document.createElement('optgroup'); learned.label = 'Часто используемые в этой оцифровке';
+      for (const row of Array.isArray(list)?list:[]) {
+        const text = String(row?.text || '').trim(), count=Number(row?.count)||0, key=keyOf(text);
+        if (!key || count<2 || used.has(key)) continue;
+        used.add(key); learned.append(new Option(text+' · '+count+' раз(а)', text));
+      }
+      if(learned.childElementCount)select.append(learned);
+      const standard = document.createElement('optgroup');standard.label='Типовые причины';
+      for(const {text} of forScope(scope)){
+        const key=keyOf(text);if(used.has(key))continue;used.add(key);standard.append(new Option(text,text));
+      }
+      select.append(standard);if(current&&[...select.options].some(o=>o.value===current))select.value=current;
+    }
+    populate([]);
+    if(typeof load==='function'){
+      const refresh=()=>history(scope,load).then(list=>{if(select.isConnected)populate(list);});
+      refresh();select.addEventListener('focus',refresh);
     }
     select.addEventListener('change', () => {
       const text = select.value;

@@ -73,3 +73,54 @@ export async function loadReviewReasons(db, options = {}) {
     WHERE reason IS NOT NULL AND btrim(reason) <> '' GROUP BY reason`);
   return rankReviewReasons(rows, options);
 }
+
+// History is partitioned by the actual storage source, never by keywords alone.
+const SCOPED_SOURCES = {
+  entrances: ['object_photo_point_photos', "SELECT f.review_comment AS reason FROM object_photo_point_photos f JOIN object_photo_points p ON p.id=f.point_id WHERE f.status='rejected' AND p.dataset_id='sao_district_photo_points'"],
+  playgrounds: ['playground_photo_slot_photos', "SELECT review_comment AS reason FROM playground_photo_slot_photos WHERE status='rejected'"],
+  sidewalks: ['sidewalk_photo_slot_photos', "SELECT review_comment AS reason FROM sidewalk_photo_slot_photos WHERE status='rejected'"],
+  'odh-sidewalks': ['avd_sidewalk_test_photos', "SELECT review_comment AS reason FROM avd_sidewalk_test_photos WHERE status='rejected'"],
+  'yard-paths': ['yard_path_slot_photos', "SELECT review_comment AS reason FROM yard_path_slot_photos WHERE status='rejected'"],
+  stairs: ['stair_slot_photos', "SELECT review_comment AS reason FROM stair_slot_photos WHERE status='rejected'"],
+  parks: ['park_digitization_photos', "SELECT review_comment AS reason FROM park_digitization_photos WHERE status='rejected'"],
+  stop: ['photos', "SELECT f.review_reason AS reason FROM photos f JOIN objects o ON o.object_key=f.object_key WHERE f.review_status='rejected' AND o.object_type=$1"],
+  pp: ['photos', "SELECT f.review_reason AS reason FROM photos f JOIN objects o ON o.object_key=f.object_key WHERE f.review_status='rejected' AND o.object_type=$1"],
+  entrance: ['photos', "SELECT f.review_reason AS reason FROM photos f JOIN objects o ON o.object_key=f.object_key WHERE f.review_status='rejected' AND o.object_type=$1"],
+  tpu: ['object_slot_photos', "SELECT review_comment AS reason FROM object_slot_photos WHERE status='rejected' AND dataset_id='sao_tpu_parking' AND object_key=ANY($1::text[])"],
+  parking: ['object_slot_photos', "SELECT review_comment AS reason FROM object_slot_photos WHERE status='rejected' AND dataset_id='sao_tpu_parking' AND object_key=ANY($1::text[])"],
+  pocket: ['object_slot_photos', "SELECT review_comment AS reason FROM object_slot_photos WHERE status='rejected' AND dataset_id='sao_tpu_parking' AND object_key=ANY($1::text[])"],
+};
+export function validReviewScope(scope) { return Object.hasOwn(SCOPED_SOURCES, scope); }
+export function rankScopedReviewReasons(rows, scope, limit=12) {
+  const cleaned=[];
+  for(const {reason,n} of rows){
+    const unique=new Map();
+    for(const part of String(reason??'').split(';')){
+      const text=part.replace(/\s+/g,' ').trim(), key=reasonKey(text);
+      if(key.length<4||text.length>160)continue;
+      // Do not surface contact details or case-specific links as reusable presets.
+      if(/https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?7|8)[\s()-]*(?:\d[\s()-]*){10}/iu.test(text))continue;
+      // Older records may contain a wrong selection from the previous global menu.
+      if(!['parking','pocket'].includes(scope)&&/парковочн|напротив парковки|прямо на парковку|противоположного тротуара/iu.test(text))continue;
+      if(scope==='stairs'&&/стрелк|азимут|направлени[еяю] съ[её]мки/iu.test(text))continue;
+      if(!unique.has(key))unique.set(key,text);
+    }
+    for(const reason of unique.values())cleaned.push({reason,n});
+  }
+  return rankReviewReasons(cleaned,{limit,defaults:[]});
+}
+export async function loadScopedReviewReasons(db, scope) {
+  if(!validReviewScope(scope))throw new Error('Invalid review scope');
+  const [table,sql]=SCOPED_SOURCES[scope];
+  const {rows:present}=await db.query('SELECT to_regclass($1) AS name',[table]);
+  if(!present[0]?.name)return [];
+  let params=[];
+  if(['stop','pp','entrance'].includes(scope))params=[scope];
+  if(['tpu','parking','pocket'].includes(scope)){
+    const {SLOT_OBJECTS}=await import('./tpu-points/object-slots.js');
+    const ids=[...SLOT_OBJECTS].filter(([,o])=>(o.kind==='tpu'?'tpu':o.type==='Парковочный карман'?'pocket':'parking')===scope).map(([id])=>id);
+    params=[ids];
+  }
+  const {rows}=await db.query("SELECT reason, count(*)::int AS n FROM ("+sql+") r WHERE reason IS NOT NULL AND btrim(reason)<>'' GROUP BY reason",params);
+  return rankScopedReviewReasons(rows,scope);
+}

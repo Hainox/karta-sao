@@ -773,8 +773,11 @@ async function handler(request, response) {
     // Частые причины возврата на доработку для выпадающего списка во всех кабинетах приёмки.
     if (pathname === '/review/reasons' && request.method === 'GET') {
       if (!requirePrefecture(response, request, user)) return;
-      const { loadReviewReasons } = await import('./src/review-reasons.js');
-      return sendJson(response, 200, { reasons: await loadReviewReasons(pool) }, request);
+      const { loadReviewReasons, loadScopedReviewReasons, validReviewScope } = await import('./src/review-reasons.js');
+      const scope = new URL(request.url, 'http://photo-service.local').searchParams.get('scope');
+      if (scope !== null && !validReviewScope(scope)) return sendJson(response, 400, { error: 'Неизвестный вид оцифровки' }, request);
+      response.setHeader('Cache-Control', 'private, no-store');
+      return sendJson(response, 200, { reasons: scope === null ? await loadReviewReasons(pool) : await loadScopedReviewReasons(pool, scope) }, request);
     }
     if (pathname === '/review/queue' && request.method === 'GET') {
       if (!requirePrefecture(response, request, user)) return;
