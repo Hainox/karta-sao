@@ -800,6 +800,88 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
   let catalogLoaded = false;
   let limit = 80;
   let linkedPoint = new URLSearchParams(location.search).get('yardPath');
+  // The actual coordinates and bearings must remain unchanged. When markers
+  // overlap on screen, present individually tappable rows instead of guessing
+  // which of the overlapping arrows the operator intended.
+  let nearbyDialog = null;
+  function closeNearby() {
+    if (!nearbyDialog) return;
+    const dialog = nearbyDialog;
+    nearbyDialog = null;
+    if (dialog.open) dialog.close();
+    dialog.remove();
+  }
+  function nearbyPoints(point, event) {
+    const center = view => {
+      const dot = view?.element.querySelector('.shoot-dot');
+      if (!dot?.isConnected || !dot.getClientRects().length) return null;
+      const r = dot.getBoundingClientRect();
+      return [(r.left+r.right)/2, (r.top+r.bottom)/2];
+    };
+    const anchor = center(markers.get(point.id));
+    if (!anchor) return [point];
+    const radius = 48; // CSS pixels, independent of map zoom and device density.
+    const distance = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+    const candidates = [...markers.values()].flatMap(view => {
+      const c = center(view);
+      return c && distance(anchor,c) <= radius ? [{point:view.point, distance:distance(anchor,c)}] : [];
+    });
+    candidates.sort((a,b) => a.distance-b.distance || a.point.id.localeCompare(b.point.id));
+    return candidates.map(c => c.point);
+  }
+  function choosePoint(point, event) {
+    if (!allowed() || !checkbox.checked) return;
+    const nearby = nearbyPoints(point,event);
+    if (nearby.length < 2) { openPoint(point); return; }
+    closeNearby();
+    const dialog = node('dialog');
+    dialog.className = 'yard-path-nearby-dialog';
+    dialog.setAttribute('aria-label','Выбор точки ДТС');
+    dialog.style.cssText='box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-height:80vh;padding:16px;border:1px solid #cbd9df;border-radius:16px;color:#102636;background:white;box-shadow:0 12px 50px #10263655;overflow:auto;z-index:10000';
+    const title = node('h3','Рядом '+nearby.length+' точки съёмки');
+    title.style.cssText='margin:0 0 8px;font-size:18px';
+    const instruction=node('p','Выберите нужную точку по ID, направлению и статусу. Координаты не изменяются.');
+    instruction.style.cssText='margin:0 0 12px;font-size:14px;color:#526973';
+    const close=node('button','Закрыть');
+    close.type='button';
+    close.style.cssText='width:100%;min-height:44px;margin-top:8px;border:1px solid #cbd9df;border-radius:9px;background:white;color:#102636;font:inherit;cursor:pointer';
+    close.onclick=closeNearby;
+    const rows=node('div');
+    rows.style.cssText='display:grid;gap:8px';
+    const statusLabels={empty:'Нет фото',pending:'На проверке',accepted:'Принято',rework:'На доработке'};
+    const fmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+    for(const item of nearby){
+      const row=node('button');
+      row.type='button';row.dataset.yardPathChoice=item.id;
+      row.style.cssText='display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px;border:1px solid #cbd9df;border-radius:10px;background:#f8fafb;color:#102636;text-align:left;font:inherit;cursor:pointer;touch-action:manipulation';
+      const state=photoState(item);
+      const palette=typeof STATE_COLORS[state]==='function'?STATE_COLORS[state](item):STATE_COLORS[state];
+      const symbol=node('span');
+      symbol.style.cssText='display:flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border:2px solid '+palette[1]+';background:'+palette[0]+';border-radius:50%;color:white;font-weight:bold';
+      if(item.slots.length===1){
+        const arrow=node('span','↑');
+        arrow.style.cssText='display:block;font: bold 26px/1 sans-serif;transform:rotate('+item.slots[0].azimuth+'deg)';
+        symbol.append(arrow);
+      }else symbol.textContent=String(item.slots.length);
+      const body=node('span');
+      body.style.cssText='display:grid;gap:3px;min-width:0;overflow-wrap:anywhere';
+      const id=node('strong',item.id);
+      const info=node('span',item.street||'Дорожка');
+      info.style.fontSize='13px';
+      const status=node('span',(item.slots.length===1?'Направление '+fmt.format(item.slots[0].azimuth)+'°':'Фотослотов: '+item.slots.length)+' · '+(item.noSidewalk&&state==='empty'?'Нет дорожки':statusLabels[state]));
+      status.style.cssText='font-size:13px;color:#526973';
+      body.append(id,info,status);row.append(symbol,body);
+      row.onclick=()=>{closeNearby();openPoint(item);};
+      rows.append(row);
+    }
+    dialog.append(title,instruction,rows,close);
+    dialog.addEventListener('cancel',e=>{e.preventDefault();closeNearby();});
+    dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeNearby();}});
+    nearbyDialog=dialog;
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
 
   function clearSelection() {
     if (!selection) return;
@@ -898,6 +980,7 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
 
   function openPoint(point, zoom, frameId) {
     if (!allowed() || !checkbox.checked) return;
+    closeNearby();
     clearSelection();
     editor?.clear();
     centerSelection(point.coordinates, zoom);
@@ -1151,12 +1234,15 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
     element.type = 'button';
     const dot = node('span', '', 'shoot-dot');
     dot.style.cssText = 'left:-8px;top:-8px;width:16px;height:16px;border-color:#fff;color:white;font:bold 11px/12px sans-serif;text-align:center';
-    element.append(dot);
+    const hit = node('span');
+    hit.setAttribute('aria-hidden','true');
+    hit.style.cssText='position:absolute;left:-22px;top:-22px;width:44px;height:44px;z-index:0;background:transparent;touch-action:manipulation';
+    element.append(hit,dot);
     if (point.slots.length === 1) element.append(frameArrow(point.slots[0]));
     const key = keyOf(point);
     element.addEventListener('click', (event) => {
       event.stopPropagation();
-      if (!editor?.takeSuppressedClick(key)) openPoint(point);
+      if (!editor?.takeSuppressedClick(key)) choosePoint(point, event);
     });
     const marker = new window.ymaps3.YMapMarker({ coordinates: point.coordinates, zIndex: 40,
       ...(editor && canEdit() ? editor.dragHandlers(key) : {}) }, element);
@@ -1187,6 +1273,7 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
   }
 
   function stop() {
+    closeNearby();
     request?.abort();
     request = null;
     catalogLoaded = false;
@@ -1203,7 +1290,7 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
     count.textContent = catalogLoaded ? points.length.toLocaleString('ru-RU') : '—';
     hint.textContent = catalogLoaded
       ? points.reduce((total, point) => total + point.slots.length, 0).toLocaleString('ru-RU')
-        + ' фотослотов. Выберите точку съёмки.'
+        + ' фотослотов. При наложении точек нажмите на группу для выбора.'
       : 'Точка сохранена. Чтобы загрузить полный список, выключите и снова включите слой ДТС.';
     list.hidden = false;
     renderList();
