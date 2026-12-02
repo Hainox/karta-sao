@@ -65,14 +65,14 @@ const tally = (rows, label) => {
  * подписи видов для разбивки (например, детские и спортивные площадки),
  * без них разбивки нет.
  */
-export function summarizeDigitization({ points = [], kinds = null, generatedAt = new Date() } = {}) {
+export function summarizeDigitization({ points = [], kinds = null, extraDistricts = [], generatedAt = new Date() } = {}) {
   const pointRows = points
     .map((point) => ({ ...point, lastPhotoAt: iso(point.lastPhotoAt), rejectedAt: iso(point.rejectedAt) }))
     .sort((left, right) => byName(left.district, right.district)
       || byName(String(left.kind || ''), String(right.kind || ''))
       || byName(String(left.label), String(right.label)));
   // Районы — от большего процента принятых к меньшему, при равенстве по алфавиту.
-  const districtNames = new Set([...DISTRICTS]);
+  const districtNames = new Set([...DISTRICTS, ...extraDistricts]);
   for (const row of pointRows) districtNames.add(row.district);
   const districtRows = [...districtNames].sort(byName)
     .map((district) => tally(pointRows.filter((row) => row.district === district), district))

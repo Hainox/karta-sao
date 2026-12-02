@@ -53,9 +53,12 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
   const panel = byId('sidewalks');
   const type = byId('avdDigitizationType');
   const query = new URLSearchParams(location.search);
-  if(query.get('mode')==='dts')type.value='dts';
-  let deepPoint=query.get('yardPath');
-  const apiBase = () => ENDPOINTS[type.value] || ENDPOINTS.sidewalks;
+  // DTS paused for AVD operators until explicitly enabled by administration.
+  const DTS_ENABLED = false;
+  if(DTS_ENABLED && query.get('mode')==='dts')type.value='dts';
+  else type.value='sidewalks';
+  let deepPoint=DTS_ENABLED?query.get('yardPath'):null;
+  const apiBase = () => DTS_ENABLED ? (ENDPOINTS[type.value] || ENDPOINTS.sidewalks) : ENDPOINTS.sidewalks;
   const missingLabel = () => type.value==='dts'?'Нет дорожки':'Нет тротуара';
   const status = byId('avdStatus');
   const card = byId('avdPoint');

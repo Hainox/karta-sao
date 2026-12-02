@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DISTRICTS, isPointWithinBoundary } from './validation.js';
 import { mediaRoot } from '../storage.js';
-import { createAvdSidewalkPhotosRouter, districtOwnsSidewalk, isAvdSidewalkEditor, loadSidewalkPhotos, sidewalkSlotStatus, isAvdSidewalkPoint, isDistrictSidewalkEditor } from './yard-path-photos.js';
+import { createAvdSidewalkPhotosRouter, districtOwnsSidewalk, loadSidewalkPhotos, sidewalkSlotStatus, isAvdSidewalkPoint, isDistrictSidewalkEditor } from './yard-path-photos.js';
 
 const DEFAULT_CATALOG = new URL('../../assets/yard-path-points.json', import.meta.url);
 
@@ -228,7 +228,7 @@ export function createYardPathLayerRouter({ authenticate, boundary, pool, catalo
     const rotate = keys.length === 2 && keys.includes('slotId') && keys.includes('azimuth');
     const mark = keys.length === 1 && keys[0] === 'noSidewalk' && typeof noSidewalk === 'boolean';
     const transfer = keys.length === 1 && keys[0] === "balance" && typeof balance === "string";
-    const avd = isAvdSidewalkEditor(req.user);
+    const avd = false; // AVD field access paused; prefecture can still transfer balance.
     const district = isDistrictSidewalkEditor(req.user);
     res.set('Cache-Control', 'private, no-store');
     if (req.user.role !== 'prefecture_admin' && !((avd || district) && mark)) {

@@ -73,7 +73,8 @@ export function sidewalkFrameRows(sources, { edits, photos, mergePoint, isDistri
 export function createAvdSidewalkPhotosRouter({ authenticate, pool, loadCatalog, loadEdits, mergePoint, scope = 'avd' }) {
   const router = express.Router();
   const isDistrict = scope === 'district';
-  const isEditor = isDistrict ? isDistrictSidewalkEditor : isAvdSidewalkEditor;
+  // Temporarily pause AVD field access; prefecture retains review and reporting.
+  const isEditor = isDistrict ? isDistrictSidewalkEditor : () => false;
   const pointsFor = (catalog, req) => isDistrict
     ? catalog.districtPoints.filter(point => isPrefecture(req) || districtOwnsSidewalk(req.user, point))
     : catalog.avdPoints;
@@ -162,7 +163,7 @@ export function createAvdSidewalkPhotosRouter({ authenticate, pool, loadCatalog,
   if (isDistrict) router.get('/report.xlsx', prefectureOnly, async (req, res, next) => {
     try {
       const generatedAt = new Date();
-      const summary = summarizeDigitization({ points: slotPointsForReport((await loadQueueRows(req)).rows), generatedAt });
+      const summary = summarizeDigitization({ points: slotPointsForReport((await loadQueueRows(req)).rows), extraDistricts: ["АВД САО"], generatedAt });
       const buffer = await buildDigitizationReport(summary, {
         title: 'Оцифровка дворовых дорожек ДТС',
         pointTitle: 'Кадр',
