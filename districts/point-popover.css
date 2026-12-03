@@ -52,7 +52,10 @@
 .pin-shot{display:block;width:100%;max-height:220px;object-fit:cover;border:1px solid var(--line);border-radius:10px;background:#eef3f3;cursor:zoom-in}
 .pin-note{margin:6px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
 .pin-note.bad{color:#a12a1a}
-.pin-return{margin:0 0 8px;padding:8px 10px;border-left:3px solid #c22545;border-radius:0 8px 8px 0;background:#fdf1f3;font-size:12.5px;line-height:1.4}
+.pin-return{margin:6px 0 8px;padding:8px 10px;border-left:3px solid #c22545;border-radius:0 8px 8px 0;background:#fdf1f3;color:#7a1629;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+.pin-actions button.rework-slot{border-color:#c22545;background:#fdf1f3;color:#8f1227;font-weight:700}
+.pin-actions button.rework-slot.primary{border-color:#c22545;background:#c22545;color:#fff}
+.shoot-return-note{display:block;flex:1 0 100%;margin-top:3px;padding:4px 7px;border-left:2.5px solid #c22545;border-radius:0 6px 6px 0;background:#fdf1f3;color:#8f1227;font-size:11.5px;line-height:1.35;overflow-wrap:anywhere}
 .pin-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .pin-actions[hidden]{display:none}
 .pin-actions button{min-height:32px;padding:5px 12px;border:1px solid #a9b8bc;border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}

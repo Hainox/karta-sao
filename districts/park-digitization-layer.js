@@ -237,7 +237,11 @@ window.initParkDigitizationLayer = function ({
     const panel = node('div');
     content.append(panel);
     panel.append(node('p', PHOTO_LABELS[slot.status], 'pin-note'));
-    if (slot.comment) panel.append(node('p', slot.comment, 'pin-note'));
+    if (slot.comment) {
+      const box = node('p', '', 'pin-return');
+      box.append(node('strong', 'Вернули на доработку: '), document.createTextNode(slot.comment));
+      panel.append(box);
+    }
     if (slot.photoId) {
       const photo = node('div');
       panel.append(photo);

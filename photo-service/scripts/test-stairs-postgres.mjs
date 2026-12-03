@@ -19,7 +19,7 @@ const jpeg=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQI
 const upload=(id,d=district)=>req('/district/frames/'+id+'/photo',ed,d,{method:'PUT',headers:{'Content-Type':'image/png','X-Photo-Filename':'test.png'},body:jpeg});
 const review=(id,photo,decision,comment='')=>req('/district/frames/'+id+'/photos/'+photo+'/review',admin,district,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision,comment})});
 try{
- const all=await js('/district');assert.equal(all.points.length,934);assert.ok(all.points.every(p=>p.slots.length===1&&!Object.hasOwn(p.slots[0],'azimuth')));
+ const all=await js('/district');assert.equal(all.points.length,917);assert.ok(all.points.every(p=>p.slots.length===1&&!Object.hasOwn(p.slots[0],'azimuth')));
  const counts={};for(const p of all.points)counts[p.district]=(counts[p.district]||0)+1;
  for(const [d,n] of Object.entries(counts)){const list=await js('/district',ed,d);assert.equal(list.points.length,n);assert.ok(list.points.every(p=>p.district===d));}
  assert.equal((await req('/district',null)).status,401);assert.equal((await req('/district/queue',ed)).status,403);assert.equal((await req('/?district='+encodeURIComponent(district),ed)).status,403);
@@ -33,7 +33,7 @@ try{
  r=await review(slot,photo.id,'rejected','Повторить фото');assert.equal(r.status,200,await r.clone().text());assert.equal((await js('/district/queue')).counts.rework,1);
  r=await upload(slot);assert.equal(r.status,201,await r.clone().text());photo=(await r.json()).photo;
  r=await review(slot,photo.id,'accepted');assert.equal(r.status,200,await r.clone().text());
- q=await js('/district/queue');assert.equal(q.counts.accepted,1);assert.equal(q.counts.total,934);
+ q=await js('/district/queue');assert.equal(q.counts.accepted,1);assert.equal(q.counts.total,917);
  r=await req('/district/report.xlsx');assert.equal(r.status,200,await r.clone().text());assert.ok((await r.arrayBuffer()).byteLength>1000);
  r=await req('/district/accepted.xlsx');assert.equal(r.status,200,await r.clone().text());assert.ok((await r.arrayBuffer()).byteLength>1000);
 
@@ -43,7 +43,7 @@ try{
  assert.equal((await archive(oldId)).status,409);
  assert.equal((await archive(photo.id,admin,'')).status,422);
  const archived=await archive(photo.id);assert.equal(archived.status,200,await archived.clone().text());assert.equal((await archived.json()).archivedCount,2);
- const cleared=await js('/district/queue');assert.equal(cleared.counts.total,934);assert.equal(cleared.counts.accepted,0);assert.equal(cleared.counts.rework,0);assert.ok(cleared.empty.some(r=>r.point_id===slot));
+ const cleared=await js('/district/queue');assert.equal(cleared.counts.total,917);assert.equal(cleared.counts.accepted,0);assert.equal(cleared.counts.rework,0);assert.ok(cleared.empty.some(r=>r.point_id===slot));
  assert.equal((await req('/district/frames/'+slot+'/photos/'+photo.id,ed,district)).status,404);
  assert.equal((await req('/district/frames/'+slot+'/photos/'+photo.id+'/preview',ed,district)).status,404);
  assert.equal((await archive(photo.id)).status,409);

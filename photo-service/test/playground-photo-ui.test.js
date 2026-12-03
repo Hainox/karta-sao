@@ -47,3 +47,14 @@ test('фотослой работает независимо от выбора �
  await x.container.input.onchange();
  assert.equal(x.markers.length,0);
 });
+
+test('район видит комментарий возврата на доработку в карточке площадки',async()=>{
+ const x=fake();
+ x.point.photo_state='rework';
+ x.point.rework_comment='Снять всю площадку целиком';
+ x.container.input.checked=true;
+ await x.container.input.onchange();
+ await x.markers[0].el.onclick({stopPropagation(){}});
+ assert.match(x.card.html,/pin-return/);
+ assert.match(x.card.html,/Вернули на доработку:.*Снять всю площадку целиком/);
+});

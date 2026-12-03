@@ -127,7 +127,13 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
       map.addChild(arrow);
       const info = element('p', 'Направление: ' + number(slot.azimuth) + '° · ' + STATES[slot.status]);
       details.replaceChildren(info);
-      if (slot.comment) details.append(element('p', 'Что исправить: ' + slot.comment));
+      if (slot.comment) {
+        const box = element('p');
+        box.style.cssText = 'margin:6px 0 8px;padding:8px 10px;border-left:3px solid #c22545;border-radius:0 8px 8px 0;background:#fdf1f3;color:#7a1629;font-size:13px;line-height:1.4';
+        const lead = element('strong', 'Вернули на доработку: ');
+        box.append(lead, document.createTextNode(slot.comment));
+        details.append(box);
+      }
       if (slot.photoId) {
         const target = element('div', 'Загружаем фото…');
         details.append(target);
@@ -199,8 +205,11 @@ export function mountAvdSidewalks({ map, ymaps, api }) {
     });
     content.append(mark, button('Закрыть точку', close), markStatus);
     card.replaceChildren(content);
-    const index = point.slots.findIndex(slot => slot.id === activeSlotId);
-    if (index !== -1) select(point.slots[index], slotActions.children[index]);
+    const index = activeSlotId
+      ? point.slots.findIndex(slot => slot.id === activeSlotId)
+      : point.slots.findIndex(slot => slot.status === 'rework');
+    const chosen = index !== -1 ? index : (point.slots.length === 1 ? 0 : -1);
+    if (chosen !== -1) select(point.slots[chosen], slotActions.children[chosen]);
   }
 
   function removeMarkers() {

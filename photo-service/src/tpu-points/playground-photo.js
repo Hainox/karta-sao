@@ -11,7 +11,9 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const roles=new Set(['prefecture_admin','reviewer','district_editor']);
 const pointQuery=`SELECT p.id,p.source_key,p.source_id,p.source_row,p.district,p.district_code,p.kind,p.address,p.longitude,p.latitude,p.source_properties,
  COALESCE((SELECT f.status FROM playground_photo_slot_photos f WHERE f.point_id=p.id AND f.status IN ('pending','accepted') ORDER BY f.uploaded_at DESC LIMIT 1),
- (SELECT 'rework' FROM playground_photo_slot_photos f WHERE f.point_id=p.id AND f.status='rejected' ORDER BY f.reviewed_at DESC NULLS LAST LIMIT 1),'empty') AS photo_state
+ (SELECT 'rework' FROM playground_photo_slot_photos f WHERE f.point_id=p.id AND f.status='rejected' ORDER BY f.reviewed_at DESC NULLS LAST LIMIT 1),'empty') AS photo_state,
+ CASE WHEN EXISTS (SELECT 1 FROM playground_photo_slot_photos f WHERE f.point_id=p.id AND f.status IN ('pending','accepted')) THEN ''
+ ELSE COALESCE((SELECT f.review_comment FROM playground_photo_slot_photos f WHERE f.point_id=p.id AND f.status='rejected' ORDER BY f.reviewed_at DESC NULLS LAST LIMIT 1),'') END AS rework_comment
  FROM playground_photo_points p JOIN playground_photo_slots s ON s.point_id=p.id AND p.retired_at IS NULL`;
 
 // Кабинет приёмки районных карт, режим «ДП и СП»: те же поля, что у очереди точек съёмки,

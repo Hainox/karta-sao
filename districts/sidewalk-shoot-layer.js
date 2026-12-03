@@ -530,7 +530,11 @@ function initSidewalkTestLayer({ container, map, card, district, apiRequest, cen
       const statuses = { empty: 'Нет фото', pending: 'На проверке', accepted: 'Принято', rework: 'На доработке' };
       const info = node('p', statuses[slot.status] || statuses.empty, 'pin-note');
       photoPanel.append(info);
-      if (slot.comment) photoPanel.append(node('p', 'Что исправить: ' + slot.comment, 'pin-note'));
+      if (slot.comment) {
+        const box = node('p', '', 'pin-return');
+        box.append(node('strong', 'Вернули на доработку: '), document.createTextNode(slot.comment));
+        photoPanel.append(box);
+      }
       if (slot.photoId) {
         const preview = node('div');
         photoPanel.append(preview);
@@ -575,8 +579,9 @@ function initSidewalkTestLayer({ container, map, card, district, apiRequest, cen
       photoPanel.append(input, upload);
     }
     const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 8 });
+    const slotLabel = (slot, index) => 'Фотослот ' + (index + 1) + ' · ' + format.format(slot.azimuth) + '°' + (slot.status === 'rework' ? ' · доработка' : '');
     const slotButtons = point.slots.map((slot, index) => {
-      const button = node('button', 'Фотослот ' + (index + 1) + ' · ' + format.format(slot.azimuth) + '°');
+      const button = node('button', slotLabel(slot, index), slot.status === 'rework' ? 'rework-slot' : '');
       button.type = 'button';
       button.setAttribute('aria-pressed', 'false');
       button.addEventListener('click', () => {
@@ -632,12 +637,16 @@ function initSidewalkTestLayer({ container, map, card, district, apiRequest, cen
     content.append(buttons, status, photoPanel, markActions, markStatus);
     selection = { point, content, arrow: null, slot: null, refresh() {
       point.slots.forEach((slot, index) => {
-        slotButtons[index].textContent = 'Фотослот ' + (index + 1) + ' · ' + format.format(slot.azimuth) + '°';
+        slotButtons[index].textContent = slotLabel(slot, index);
+        slotButtons[index].classList.toggle('rework-slot', slot.status === 'rework');
       });
       if (this.slot) status.textContent = 'Кадр ' + this.slot.id + ' · направление ' + format.format(this.slot.azimuth) + '°';
     } };
     card.replaceChildren(content);
-    bindEditor(point);
+    const reworkIdx = point.slots.findIndex(slot => slot.status === 'rework');
+    if (reworkIdx >= 0) slotButtons[reworkIdx].click();
+    else if (point.slots.length === 1) slotButtons[0].click();
+    else bindEditor(point);
   }
 
   function draw() {
@@ -669,8 +678,15 @@ function initSidewalkTestLayer({ container, map, card, district, apiRequest, cen
     const makeRow = (point) => {
       const row = node('button', '', 'shoot-item');
       row.type = 'button';
-      row.style.cssText = 'width:100%;text-align:left;background:white';
+      row.style.cssText = 'width:100%;text-align:left;background:white;flex-wrap:wrap';
+      const state = photoState(point);
+      row.dataset.state = state;
       row.append(node('b', point.id), node('span', point.street + (point.district !== district ? ' · ' + point.district : '')));
+      if (state === 'rework') {
+        row.append(node('span', 'На доработке', 'chip'));
+        const comments = point.slots.filter(s => s.status === 'rework' && s.comment).map(s => s.comment);
+        if (comments.length) row.append(node('span', 'Доработка: ' + [...new Set(comments)].join(' · '), 'shoot-return-note'));
+      }
       row.addEventListener('click', () => openPoint(point));
       return row;
     };
@@ -1035,7 +1051,11 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
       const statuses = { empty: 'Нет фото', pending: 'На проверке', accepted: 'Принято', rework: 'На доработке' };
       const info = node('p', statuses[slot.status] || statuses.empty, 'pin-note');
       photoPanel.append(info);
-      if (slot.comment) photoPanel.append(node('p', 'Что исправить: ' + slot.comment, 'pin-note'));
+      if (slot.comment) {
+        const box = node('p', '', 'pin-return');
+        box.append(node('strong', 'Вернули на доработку: '), document.createTextNode(slot.comment));
+        photoPanel.append(box);
+      }
       if (slot.photoId) {
         const preview = node('div');
         photoPanel.append(preview);
@@ -1080,9 +1100,10 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
       photoPanel.append(input, upload);
     }
     const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 8 });
+    const slotLabel = (slot, index) => 'Фотослот ' + (index + 1) + ' · ' + format.format(slot.azimuth) + '°' + (slot.status === 'rework' ? ' · доработка' : '');
     const slotButtons = [];
     for (const [index, slot] of point.slots.entries()) {
-      const button = node('button', 'Фотослот ' + (index + 1) + ' · ' + format.format(slot.azimuth) + '°');
+      const button = node('button', slotLabel(slot, index), slot.status === 'rework' ? 'rework-slot' : '');
       button.type = 'button';
       button.setAttribute('aria-pressed', 'false');
       button.addEventListener('click', () => {
@@ -1215,7 +1236,8 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
     content.append(buttons, status, photoPanel, markActions, markStatus);
     selection = { point, content, arrow: null, slot: null, refresh() {
       point.slots.forEach((slot, index) => {
-        slotButtons[index].textContent = 'Фотослот ' + (index + 1) + ' · ' + format.format(slot.azimuth) + '°';
+        slotButtons[index].textContent = slotLabel(slot, index);
+        slotButtons[index].classList.toggle('rework-slot', slot.status === 'rework');
       });
       if (this.slot) status.textContent = 'Кадр ' + this.slot.id + ' · направление ' + format.format(this.slot.azimuth) + '°';
     } };
@@ -1226,7 +1248,11 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
       const index = point.slots.findIndex(slot => slot.id === frameId);
       if (index >= 0) slotButtons[index].click();
       else bindEditor(point);
-    } else bindEditor(point);
+    } else {
+      const reworkIdx = point.slots.findIndex(slot => slot.status === 'rework');
+      if (reworkIdx >= 0) slotButtons[reworkIdx].click();
+      else bindEditor(point);
+    }
   }
 
   function drawPoint(point) {
@@ -1258,8 +1284,15 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
     const makeRow = (point) => {
       const row = node('button', '', 'shoot-item');
       row.type = 'button';
-      row.style.cssText = 'width:100%;text-align:left;background:white';
+      row.style.cssText = 'width:100%;text-align:left;background:white;flex-wrap:wrap';
+      const state = photoState(point);
+      row.dataset.state = state;
       row.append(node('b', point.id), node('span', point.street + (point.district !== district ? ' · ' + point.district : '')));
+      if (state === 'rework') {
+        row.append(node('span', 'На доработке', 'chip'));
+        const comments = point.slots.filter(s => s.status === 'rework' && s.comment).map(s => s.comment);
+        if (comments.length) row.append(node('span', 'Доработка: ' + [...new Set(comments)].join(' · '), 'shoot-return-note'));
+      }
       row.addEventListener('click', () => openPoint(point));
       return row;
     };
@@ -1399,7 +1432,7 @@ function initStairLayer({container,map,card,district,apiRequest,centerSelection,
   popover.onClose?.(clear);
   new MutationObserver(()=>{if(active&&!card.contains(active.content))clear();}).observe(card,{childList:true});
   function paint(p){const v=markers.get(p.id);if(!v)return;const status=p.slots[0].status||'empty';v.dot.style.background=colors[status]||color;v.el.dataset.photoState=status;v.el.title='Лестница '+p.sourceId+' · '+p.street+' · '+labels[status];v.el.setAttribute('aria-label',v.el.title);}
-  function renderRows(){const q=search.value.trim().toLocaleLowerCase('ru');rows.replaceChildren();for(const p of points){if(q&&![p.id,p.sourceId,p.street,p.parent].join(' ').toLocaleLowerCase('ru').includes(q))continue;const b=node('button','','shoot-item');b.type='button';b.style.cssText='width:100%;text-align:left;background:white';b.dataset.stairId=p.id;b.append(node('b',p.sourceId),node('span',p.street),node('span',labels[p.slots[0].status||'empty'],'chip'));b.onclick=()=>open(p);rows.append(b);}if(!rows.childElementCount)rows.textContent='Лестницы не найдены.';}
+  function renderRows(){const q=search.value.trim().toLocaleLowerCase('ru');rows.replaceChildren();for(const p of points){if(q&&![p.id,p.sourceId,p.street,p.parent].join(' ').toLocaleLowerCase('ru').includes(q))continue;const slot=p.slots[0],state=slot.status||'empty';const b=node('button','','shoot-item');b.type='button';b.style.cssText='width:100%;text-align:left;background:white;flex-wrap:wrap';b.dataset.stairId=p.id;b.dataset.state=state;b.append(node('b',p.sourceId),node('span',p.street),node('span',labels[state],'chip'));if(state==='rework'&&slot.comment)b.append(node('span','Доработка: '+slot.comment,'shoot-return-note'));b.onclick=()=>open(p);rows.append(b);}if(!rows.childElementCount)rows.textContent='Лестницы не найдены.';}
   function open(p){
     if(!allowed()||!check.checked)return;
     clear();editor?.clear();centerSelection(p.coordinates,18);
@@ -1415,7 +1448,7 @@ function initStairLayer({container,map,card,district,apiRequest,centerSelection,
       if(active!==current)return;if(current.url){URL.revokeObjectURL(current.url);current.url=null;}
       panel.replaceChildren();
       const info=node('p',labels[slot.status||'empty'],'pin-note');info.setAttribute('role','status');panel.append(info);
-      if(slot.comment)panel.append(node('p','Что исправить: '+slot.comment,'pin-note'));
+      if(slot.comment){const box=node('p','','pin-return');box.append(node('strong','Вернули на доработку: '),document.createTextNode(slot.comment));panel.append(box);}
       if(slot.photoId){const preview=node('div');panel.append(preview);apiRequest(frame+'/photos/'+encodeURIComponent(slot.photoId)).then(r=>r.blob()).then(blob=>{if(active!==current||!preview.isConnected)return;current.url=URL.createObjectURL(blob);const img=node('img');img.alt='Фото лестницы';img.style.cssText='display:block;max-width:100%;max-height:300px;object-fit:contain;cursor:zoom-in';img.src=current.url;img.onclick=()=>{const dialog=node('dialog');const large=node('img');large.src=img.src;large.style.cssText='max-width:90vw;max-height:85vh';const close=node('button','Закрыть');close.onclick=()=>dialog.close();dialog.append(large,close);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();};preview.append(img);}).catch(()=>{if(preview.isConnected)preview.textContent='Не удалось открыть фото.';});}
       if(uploadAllowed()&&['empty','rework'].includes(slot.status||'empty')){
         const input=node('input'), btn=node('button','Загрузить фото','primary');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.hidden=true;btn.type='button';btn.onclick=()=>input.click();
