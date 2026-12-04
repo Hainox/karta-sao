@@ -513,7 +513,8 @@ function renderDetail(d,w,seq){
  }else if(review&&w.workflow?.state==='submitted'){
   section(detail,'Решение по объекту');const comment=make('textarea',null,'review-text');comment.placeholder='Причина возврата (обязательно для доработки)';comment.maxLength=2000;comment.setAttribute('aria-label','Причина возврата на доработку');
   const block=make('div',null,'buttons');block.dataset.reviewDecisions='true';block.append(btn('Принять объект',()=>mutate(()=>post(flow+'/sites/'+id+'/decision',{decision:'accepted',comment:comment.value}),'Объект принят'),'btn primary'),
-  btn('Вернуть на доработку',()=>{if(!comment.value.trim()){message('Укажите причину возврата.');comment.focus();return;}mutate(()=>post(flow+'/sites/'+id+'/decision',{decision:'rework',comment:comment.value}),'Объект возвращён в рабочий список');},'btn danger'));detail.append(comment,block);
+  btn('Вернуть на доработку',()=>{if(!comment.value.trim()){message('Укажите причину возврата.');if(window.ReviewReasons)window.ReviewReasons.focus(comment);else comment.focus();return;}mutate(()=>post(flow+'/sites/'+id+'/decision',{decision:'rework',comment:comment.value}),'Объект возвращён в рабочий список');},'btn danger'));detail.append(comment,block);
+  window.ReviewReasons?.attach(comment,{scope:'playgrounds',load:scope=>api('/review/reasons?scope='+encodeURIComponent(scope)).then(d=>d.reasons),enabled:()=>!busy&&current?.point_id===id,onSubmit:()=>block.querySelectorAll('button')[1].click(),onCancel:()=>detail.querySelector('h2').focus()});
  }else if(review&&w.workflow?.state==='accepted'){detail.append(make('p','Объект принят.','checked-note'));}
  if(review){
   const next=btn(w.workflow?.state==='submitted'?'Пропустить без решения →':'Следующая площадка →',skipReviewSite,'btn');next.dataset.reviewSkip='true';detail.append(next);

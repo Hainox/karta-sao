@@ -40,8 +40,8 @@ for(const keys of [['t','u'],['KeyD','KeyA']])test('кабинет приёмк�
   await page.keyboard.press(keys[1]);
   await expect(page.getByText('Укажите причину возврата на доработку.')).toBeVisible();
   await page.getByLabel('Комментарий к возврату').fill('Не видно маркировку');
-  await page.getByRole('heading', { name: 'Остановка Следующая' }).click();
-  await page.keyboard.press(keys[1]);
+  if(keys[1]==='KeyA')await page.keyboard.press('Control+Enter');
+  else{await page.getByRole('heading', { name: 'Остановка Следующая' }).click();await page.keyboard.press(keys[1]);}
   await expect.poll(() => reviewBody).toMatchObject({ status: 'rejected', reason: 'Не видно маркировку' });
   await expect(page.getByText('Поток заданий на проверку завершён.')).toBeVisible();
 });

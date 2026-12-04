@@ -29,6 +29,7 @@ for(const mode of ['playgrounds','yard-paths','stairs','parks'])test(`горяч
  await page.locator('#objectTitle').click();await page.keyboard.press('Space');
  await expect(page.locator('#objectTitle')).toContainText('Точка 2');expect(decisions).toEqual([]);
  await page.keyboard.press('KeyA');
+ await expect(page.getByLabel('Частые причины возврата')).toBeFocused();await page.keyboard.press('Tab');
  await expect(page.locator('.reject-form textarea')).toBeFocused();
  await page.keyboard.type('Комментарий A D F');expect(decisions).toEqual([]);
  await page.locator('#objectTitle').click();
@@ -60,6 +61,7 @@ test('МАФ: клавиши управляют выбранной площад�
  await page.route('https://obhod-sao.ru/photo-api/**',async route=>{
   const path=new URL(route.request().url()).pathname;
   if(path.endsWith('/auth/me'))return route.fulfill({json:{user:{role:'prefecture_admin'}}});
+  if(path.endsWith('/review/reasons'))return route.fulfill({json:{reasons:[]}});
   if(path.endsWith('/dictionaries'))return route.fulfill({json:{types:[],districts:[]}});
   if(path.endsWith('/workflow/sites'))return route.fulfill({json:{sites:sites.filter(s=>!decisions.some(d=>d.id===s.point_id))}});
   if(path.endsWith('/decision')){decisions.push({id:path.split('/').at(-2),...route.request().postDataJSON()});return route.fulfill({json:{}});}
@@ -76,9 +78,9 @@ test('МАФ: клавиши управляют выбранной площад�
  await expect(page.locator('.site-image')).toHaveAttribute('data-review-angle','90');
  await page.keyboard.press('KeyF');await expect(page.locator('#viewer')).toBeVisible();
  await page.keyboard.press('KeyD');expect(decisions).toEqual([]);await page.keyboard.press('KeyF');
- await page.keyboard.press('KeyA');await expect(page.locator('.review-text')).toBeFocused();
+ await page.keyboard.press('KeyA');await expect(page.getByLabel('Частые причины возврата')).toBeFocused();await page.keyboard.press('Tab');await expect(page.locator('.review-text')).toBeFocused();
  await page.keyboard.type('Переснять A D F');expect(decisions).toEqual([]);
- await page.locator('#detail h2').click();await page.keyboard.press('KeyA');
+ await page.keyboard.press('Control+Enter');
  await expect.poll(()=>decisions.length).toBe(1);expect(decisions[0]).toMatchObject({id:'site-2',decision:'rework'});
  await expect(page.locator('#detail h2')).toHaveText('Площадка 1');
  await expect(page.locator('.site-image')).toHaveJSProperty('naturalWidth',1);
@@ -96,4 +98,54 @@ test('горячие клавиши: повтор и другие действи
  expect(decisions).toHaveLength(1);
  release();await expect(page.locator('#objectTitle')).toContainText('Точка 2');expect(decisions).toHaveLength(1);
  await page.dispatchEvent('body','keydown',{code:'KeyD',key:'d',repeat:true});expect(decisions).toHaveLength(1);
+});
+
+test('меню доработки: A → цифра → Ctrl+Enter, Esc отменяет без решения',async({page})=>{
+ const decisions=await district(page,'yard-paths');
+ await page.locator('#objectTitle').click();await page.keyboard.press('KeyA');
+ const picker=page.getByLabel('Частые причины возврата');
+ await expect(picker).toBeFocused();
+ const reason=await picker.locator('option').nth(2).getAttribute('value');
+ await expect(picker.locator('option').nth(2)).toContainText('2 —');
+ await page.keyboard.press('Digit2');
+ const comment=page.locator('.reject-form textarea');await expect(comment).toHaveValue(reason);await expect(comment).toBeFocused();
+ await page.keyboard.type(' Участок 123');await page.keyboard.press('Control+Enter');
+ await expect.poll(()=>decisions.length).toBe(1);expect(decisions[0]).toMatchObject({decision:'rejected',comment:reason+' Участок 123'});
+ await expect(page.locator('#objectTitle')).toContainText('Точка 2');
+ await page.locator('#objectTitle').click();await page.keyboard.press('KeyA');
+ await expect(picker).toBeFocused();await page.keyboard.press('Escape');
+ await expect(page.locator('.reject-form')).toBeHidden();expect(decisions).toHaveLength(1);
+});
+
+test('меню доработки: цифры в тексте обычные, пустой комментарий не отправляется',async({page})=>{
+ const decisions=await district(page);await page.locator('#objectTitle').click();await page.keyboard.press('KeyA');
+ await page.keyboard.press('Control+Enter');expect(decisions).toEqual([]);
+ const comment=page.locator('.reject-form textarea');await expect(comment).toBeFocused();
+ await page.keyboard.type('Дом 123, участок 9');await expect(comment).toHaveValue('Дом 123, участок 9');
+ await page.keyboard.press('Escape');await expect(page.locator('.reject-form')).toBeHidden();
+ await expect(comment).toHaveValue('Дом 123, участок 9');expect(decisions).toEqual([]);
+ await expect(page.locator('#objectTitle')).toBeFocused();await page.keyboard.press('Space');await expect(page.locator('#objectTitle')).toContainText('Точка 2');expect(decisions).toEqual([]);
+});
+
+test('меню доработки: удержание цифры и Ctrl+Enter не дублирует текст и запрос',async({page})=>{
+ let release;const delay=new Promise(resolve=>{release=resolve;});const decisions=await district(page,'playgrounds',delay);
+ await page.locator('#objectTitle').click();await page.keyboard.press('KeyA');
+ const reason=await page.getByLabel('Частые причины возврата').locator('option').nth(1).getAttribute('value');
+ await page.keyboard.down('Digit1');await page.keyboard.down('Digit1');await page.keyboard.up('Digit1');
+ await expect(page.locator('.reject-form textarea')).toHaveValue(reason);
+ await page.keyboard.press('Control+Enter');await expect.poll(()=>decisions.length).toBe(1);
+ await page.keyboard.press('Control+Enter');expect(decisions).toHaveLength(1);
+ release();await expect(page.locator('#objectTitle')).toContainText('Точка 2');expect(decisions).toHaveLength(1);
+});
+
+test('меню доработки: поздняя история не меняет номера начатого выбора',async({page})=>{
+ let release;const delay=new Promise(resolve=>{release=resolve;});
+ await page.route('**/review/reasons?*',async route=>{await delay;await route.fulfill({json:{reasons:[{text:'Новая частая причина',count:10}]}});});
+ await district(page);await page.locator('#objectTitle').click();await page.keyboard.press('KeyA');
+ const picker=page.getByLabel('Частые причины возврата'),before=await picker.locator('option').allTextContents();
+ const response=page.waitForResponse('**/review/reasons?*');release();await(await response).finished();
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ expect(await picker.locator('option').allTextContents()).toEqual(before);
+ const second=await picker.locator('option').nth(2).getAttribute('value');
+ await picker.dispatchEvent('keydown',{code:'Numpad2',key:'2'});await expect(page.locator('.reject-form textarea')).toHaveValue(second);
 });

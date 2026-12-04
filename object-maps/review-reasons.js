@@ -112,6 +112,8 @@
 
   /** Ставит список над полем комментария. Выбор дописывает причину в поле, текст можно поправить. */
   const historyCache = new Map();
+  const attachments = new WeakMap();
+  let hintSequence = 0;
   const keyOf = text => String(text).toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').replace(/[\s.!,;:]+$/u,'').trim();
   function history(scope, load) {
     const old = historyCache.get(scope);
@@ -120,16 +122,29 @@
     historyCache.set(scope,{at:Date.now(),promise});
     return promise;
   }
-  function attach(textarea, { scope = "general", load } = {}) {
+  function attach(textarea, { scope = "general", load, onSubmit, onCancel, enabled = () => true } = {}) {
     if (!textarea || textarea.previousElementSibling?.classList.contains('review-reason-picker')) return;
     const select = document.createElement('select');
+    let locked = false, heldChoice = '';
+    attachments.set(textarea, { select, enabled });
+    // С момента начала ввода номера причин не меняются из-за позднего ответа API.
+    const lockOrder = () => { locked = true; };
+    select.addEventListener('focus', lockOrder);
+    textarea.addEventListener('focus', lockOrder);
     select.className = 'review-reason-picker';
     select.setAttribute('aria-label', 'Частые причины возврата');
     select.style.cssText = 'display:block;width:100%;margin:0 0 6px;padding:8px 9px;border:1px solid #cbd8cf;border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:13px';
     const head = new Option('Частые причины — выберите, текст можно дополнить…', '');
     select.append(head);
-    textarea.before(select);
+    const hint = document.createElement('small');
+    hint.className = 'review-reason-hotkeys';
+    hint.id = 'review-reason-keys-' + (++hintSequence);
+    hint.textContent = '1–9 — выбрать причину · Alt+↓ — раскрыть список · Tab — свой комментарий' + (onSubmit ? ' · Ctrl+Enter — отправить' : '') + (onCancel ? ' · Esc — отменить' : '') + '. Цифры в комментарии вводятся как обычно.';
+    hint.style.cssText = 'display:block;margin:0 0 6px;font-size:12px;line-height:1.45;color:#526c61';
+    select.setAttribute('aria-describedby', hint.id);
+    textarea.before(hint, select);
     function populate(list) {
+      if (locked) return;
       const current = select.value;
       const used = new Set();
       select.replaceChildren(head);
@@ -144,12 +159,41 @@
       for(const {text} of forScope(scope)){
         const key=keyOf(text);if(used.has(key))continue;used.add(key);standard.append(new Option(text,text));
       }
-      select.append(standard);if(current&&[...select.options].some(o=>o.value===current))select.value=current;
+      select.append(standard);
+      [...select.options].filter(option => option.value).slice(0, 9).forEach((option, index) => { option.text = (index + 1) + ' — ' + option.text; });
+      if(current&&[...select.options].some(o=>o.value===current))select.value=current;
     }
     populate([]);
     if(typeof load==='function'){
       const refresh=()=>history(scope,load).then(list=>{if(select.isConnected)populate(list);});
       refresh();select.addEventListener('focus',refresh);
+    }
+    function keys(event) {
+      if (event.defaultPrevented || event.isComposing || !enabled() || textarea.disabled || select.disabled) return;
+      if (heldChoice === event.code && event.repeat) { event.preventDefault(); return; }
+      if (!event.repeat) heldChoice = '';
+      if (event.code === 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey && onCancel) {
+        event.preventDefault(); event.stopPropagation(); if (!event.repeat) onCancel(); return;
+      }
+      if (['Enter', 'NumpadEnter'].includes(event.code) && event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && onSubmit) {
+        event.preventDefault(); event.stopPropagation();
+        if (event.repeat) return;
+        if (!textarea.value.trim()) { textarea.focus(); return; }
+        onSubmit(); return;
+      }
+      if (event.target !== select || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      const digit = /^(Digit|Numpad)[1-9]$/.test(event.code) ? Number(event.code.at(-1)) : 0;
+      if (!digit || (event.code.startsWith('Numpad') && event.key !== String(digit))) return;
+      const option = [...select.options].filter(option => option.value)[digit - 1];
+      if (!option) return;
+      event.preventDefault(); event.stopPropagation();
+      if (event.repeat) return;
+      heldChoice = event.code; select.value = option.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    for (const control of [select, textarea]) {
+      control.addEventListener('keydown', keys);
+      control.addEventListener('keyup', event => { if (event.code === heldChoice) heldChoice = ''; });
     }
     select.addEventListener('change', () => {
       const text = select.value;
@@ -162,5 +206,11 @@
     });
   }
 
-  window.ReviewReasons = { attach, defaults: DEFAULTS, forScope };
+  function focus(textarea) {
+    const attached = attachments.get(textarea);
+    if (attached?.select.isConnected && !attached.select.disabled && attached.enabled()) attached.select.focus();
+    else textarea?.focus();
+  }
+
+  window.ReviewReasons = { attach, focus, defaults: DEFAULTS, forScope };
 }());
