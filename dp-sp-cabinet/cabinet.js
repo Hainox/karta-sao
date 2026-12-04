@@ -288,12 +288,64 @@ async function captureFrame(){
  }
 }
 function cameraButton(text,title,onCapture,cls='btn'){
- const control=btn(text,()=>openCamera(title,onCapture),cls);
+ const control=btn(text,()=>openCamera(typeof title==='function'?title():title,onCapture),cls);
  const icon=make('img',null,'camera-icon');
  icon.src='../dp-sp-cabinet/icons/camera.svg';
  icon.alt='';
  control.prepend(icon);
  return control;
+}
+async function prepareDevicePhoto(file){
+ if(!file.size||file.size>30*1024*1024)throw Error('Выберите фото размером до 30 МБ.');
+ const bytes=new Uint8Array(await file.slice(0,32).arrayBuffer());
+ const jpeg=bytes[0]===0xff&&bytes[1]===0xd8;
+ const png=bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47;
+ const webp=String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP';
+ const heif=String.fromCharCode(...bytes.slice(4,8))==='ftyp'&&/heic|heix|hevc|hevx|mif1|msf1/.test(String.fromCharCode(...bytes.slice(8)));
+ if(!jpeg&&!png&&!webp&&!heif)throw Error('Выберите фото в формате JPG, PNG или WebP.');
+ const mime=jpeg?'image/jpeg':png?'image/png':webp?'image/webp':null;
+ const image=new Image(),url=URL.createObjectURL(file);
+ try{
+  image.src=url;
+  await image.decode().catch(()=>{throw Error('Не удалось открыть фото. Выберите JPG, PNG или WebP.');});
+  if(mime&&file.size<=5*1024*1024)return new File([file],file.name,{type:mime,lastModified:file.lastModified});
+  const scale=Math.min(1,2400/Math.max(image.naturalWidth,image.naturalHeight));
+  const canvas=make('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  let blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.84));
+  if(!blob)throw Error('Не удалось подготовить фото. Выберите другой снимок.');
+  const {readPhotoLocation,embedPhotoLocation}=await import('./photo-location.mjs');
+  const location=await readPhotoLocation(file);
+  if(location?.gps||location?.heading!=null)blob=embedPhotoLocation(blob,location.gps,location.heading);
+  if(blob.size>5*1024*1024)throw Error('Снимок слишком большой. Выберите фото меньшего размера.');
+  return new File([blob],file.name.replace(/\.[^.]*$/,'')+'.jpg',{type:'image/jpeg',lastModified:file.lastModified});
+ }finally{URL.revokeObjectURL(url);}
+}
+function devicePhotoButton(text,onPhoto){
+ const control=make('div',null,'device-photo-control'),input=make('input');
+ input.type='file';input.accept='image/jpeg,image/png,image/webp,image/heic,image/heif';input.hidden=true;input.setAttribute('aria-label',text);
+ control.append(btn(text,()=>input.click()),input);
+ input.onchange=async()=>{
+  const file=input.files?.[0];input.value='';
+  if(!file||busy)return;
+  const seq=detailSeq,navigation=navigationSeq;
+  busy=true;syncDisabled();message('Подготавливаем фото…');
+  try{
+   const prepared=await prepareDevicePhoto(file);
+   if(seq!==detailSeq||navigation!==navigationSeq||!input.isConnected)return;
+   busy=false;syncDisabled();message('');
+   await onPhoto(prepared);
+  }catch(error){if(seq===detailSeq&&input.isConnected)message(error.message);}
+  finally{busy=false;syncDisabled();}
+ };
+ return control;
+}
+function photoChoice(title,cameraText,onPhoto,uploadText='Загрузить с устройства'){
+ const panel=make('section',null,'photo-choice'),heading=make('strong',title,'photo-choice-title');
+ const actions=make('div',null,'photo-choice-actions');
+ actions.append(cameraButton(cameraText,()=>heading.textContent,onPhoto),devicePhotoButton(uploadText,onPhoto));
+ panel.append(heading,make('p','Один снимок для этой записи. JPG, PNG или WebP; большие фото уменьшим перед загрузкой.','sub'),actions);
+ return panel;
 }
 function sendPhoto(path,file){return api(path,{method:'PUT',headers:{'Content-Type':file.type,'X-Photo-Filename':encodeURIComponent(file.name)},body:file});}
 function mafForm(item,id){
@@ -308,15 +360,27 @@ function mafForm(item,id){
  const submit=make('button',item?'Сохранить':'Добавить МАФ','btn primary');submit.type='submit';form.append(submit);
  if(!item){
   submit.disabled=true;
-  const capture=make('div',null,'maf-capture');
+  const selected=make('figure',null,'selected-photo');selected.hidden=true;
+  const preview=make('img');preview.alt='Выбранное фото МАФ';
+  const filename=make('figcaption');selected.append(preview,filename);
   const status=make('span');status.setAttribute('role','status');
-  const camera=cameraButton('Снять МАФ','Фото МАФ',file=>{
+  let previewUrl;
+  const capture=photoChoice('Фото МАФ · '+(type.selectedOptions[0]?.textContent||'Выберите тип'),'Снять МАФ',file=>{
    capturedPhoto=file;
-   status.textContent='Кадр готов';
-   camera.lastChild.textContent='Переснять МАФ';
+   if(previewUrl)URL.revokeObjectURL(previewUrl);
+   previewUrl=URL.createObjectURL(file);urls.push(previewUrl);preview.src=previewUrl;
+   filename.textContent=file.name;selected.hidden=false;status.textContent='Фото готово — нажмите «Добавить МАФ».';
+   capture.querySelector('.camera-icon').parentElement.lastChild.textContent='Переснять МАФ';
    submit.disabled=false;
   });
-  capture.append(camera,status);
+  capture.classList.add('maf-capture');capture.append(selected,status);
+  type.onchange=()=>{
+   capturedPhoto=null;submit.disabled=true;selected.hidden=true;preview.removeAttribute('src');
+   if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
+   capture.querySelector('.photo-choice-title').textContent='Фото МАФ · '+type.selectedOptions[0]?.textContent;
+   capture.querySelector('.camera-icon').parentElement.lastChild.textContent='Снять МАФ';
+   status.textContent='Выберите фото для этого типа МАФ.';
+  };
   submit.before(capture);
  }
  form.onsubmit=e=>{e.preventDefault();const body={type_code:type.value,quantity:Number(qty.value),condition:cond.value,comment:comment.value};
@@ -362,8 +426,8 @@ function renderDetail(d,w,seq){
  }
  section(overview,'Обзорные фото · '+photos.length);
  if(writable){
-  overview.append(cameraButton('Снять обзорное фото','Обзорное фото площадки',
-   file=>mutate(()=>sendPhoto(flow+'/sites/'+id+'/photos',file),'Обзорное фото сохранено'),'btn primary overview-capture'));
+  overview.append(photoChoice('Обзорное фото площадки','Снять обзорное фото',
+   file=>mutate(()=>sendPhoto(flow+'/sites/'+id+'/photos',file),'Обзорное фото сохранено'),'Загрузить обзорное фото'));
   const example=overviewExamples[s.kind];
   if(example){
    const figure=make('figure',null,'overview-example');
@@ -396,11 +460,11 @@ function renderDetail(d,w,seq){
   body.append(make('b',item.type_label+' × '+item.quantity),make('div',conditions[item.condition]||item.condition,'meta'));if(item.comment)body.append(make('p',item.comment,'comment'));
   if(writable){
    const controls=make('div',null,'maf-actions'),edit=make('div');
-   controls.append(cameraButton(item.photo_id?'Переснять МАФ':'Снять МАФ','Фото МАФ',
-    file=>mutate(()=>sendPhoto(base+'/maf/'+item.id+'/photo',file),'Фото МАФ сохранено'),'btn mini'),
-    btn('Изменить',()=>{if(edit.childNodes.length)edit.replaceChildren();else edit.append(mafForm(item,id));},'btn mini'),
+   const upload=photoChoice('Фото МАФ · '+item.type_label,item.photo_id?'Переснять МАФ':'Снять МАФ',
+    file=>mutate(()=>sendPhoto(base+'/maf/'+item.id+'/photo',file),'Фото МАФ сохранено'));
+   controls.append(btn('Изменить',()=>{if(edit.childNodes.length)edit.replaceChildren();else edit.append(mafForm(item,id));},'btn mini'),
     btn('Убрать МАФ',()=>{if(confirm('Убрать МАФ из текущей оцифровки?'))mutate(()=>api(base+'/maf/'+item.id,{method:'DELETE'}),'МАФ убран');},'btn mini danger'));
-   body.append(controls,edit);
+   body.append(upload,controls,edit);
   }
   row.append(body);detail.append(row);
  }
