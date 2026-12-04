@@ -77,7 +77,7 @@ const section=(parent,text)=>{const h=make('h3',text,'section');parent.append(h)
 function btn(text,action,cls='btn'){const b=make('button',text,cls);b.type='button';b.onclick=action;return b;}
 function field(title,control){const e=make('label',null,'field');e.append(make('span',title),control);control.style.width='100%';return e;}
 function options(items){const s=make('select');for(const [value,label] of items){const o=make('option',label);o.value=value;s.append(o);}return s;}
-function syncDisabled(){for(const e of $('main').querySelectorAll('button,input,select,textarea')){if(busy){if(!e.disabled){e.disabled=true;e.dataset.captureBusy='1';}}else if(e.dataset.captureBusy){e.disabled=false;delete e.dataset.captureBusy;}}}
+function syncDisabled(){for(const e of $('main').querySelectorAll('button,input,select,textarea')){if(busy){if(!e.disabled){e.disabled=true;e.dataset.captureBusy='1';}}else if(e.dataset.captureBusy){e.disabled=e.dataset.photoFull==='1'||e.dataset.invalid==='1';delete e.dataset.captureBusy;}}}
 async function mutate(action,done,reload=true){
  if(busy)return;busy=true;syncDisabled();message('Сохраняем…');
  const id=current?.point_id, navigation=navigationSeq;
@@ -321,75 +321,103 @@ async function prepareDevicePhoto(file){
   return new File([blob],file.name.replace(/\.[^.]*$/,'')+'.jpg',{type:'image/jpeg',lastModified:file.lastModified});
  }finally{URL.revokeObjectURL(url);}
 }
-function devicePhotoButton(text,onPhoto){
+function devicePhotoButton(text,onPhoto,{remaining,multiple=false}={}){
  const control=make('div',null,'device-photo-control'),input=make('input');
- input.type='file';input.accept='image/jpeg,image/png,image/webp,image/heic,image/heif';input.hidden=true;input.setAttribute('aria-label',text);
+ input.type='file';input.multiple=multiple;input.accept='image/jpeg,image/png,image/webp,image/heic,image/heif';input.hidden=true;input.setAttribute('aria-label',text);
  control.append(btn(text,()=>input.click()),input);
  input.onchange=async()=>{
-  const file=input.files?.[0];input.value='';
-  if(!file||busy)return;
+  const files=Array.from(input.files||[]);input.value='';
+  if(!files.length||busy)return;
+  if(remaining&&files.length>remaining()){message('Можно добавить ещё '+remaining()+' фото. Уменьшите число выбранных снимков.');return;}
   const seq=detailSeq,navigation=navigationSeq;
   busy=true;syncDisabled();message('Подготавливаем фото…');
   try{
-   const prepared=await prepareDevicePhoto(file);
+   const prepared=[];
+   for(const file of files){prepared.push(await prepareDevicePhoto(file));if(seq!==detailSeq||navigation!==navigationSeq||!input.isConnected)return;}
    if(seq!==detailSeq||navigation!==navigationSeq||!input.isConnected)return;
    busy=false;syncDisabled();message('');
-   await onPhoto(prepared);
+   await onPhoto(multiple?prepared:prepared[0]);
   }catch(error){if(seq===detailSeq&&input.isConnected)message(error.message);}
   finally{busy=false;syncDisabled();}
  };
  return control;
 }
-function photoChoice(title,cameraText,onPhoto,uploadText='Загрузить с устройства'){
+function photoChoice(title,cameraText,onPhoto,uploadText='Загрузить с устройства',limits={}){
  const panel=make('section',null,'photo-choice'),heading=make('strong',title,'photo-choice-title');
  const actions=make('div',null,'photo-choice-actions');
- actions.append(cameraButton(cameraText,()=>heading.textContent,onPhoto),devicePhotoButton(uploadText,onPhoto));
- panel.append(heading,make('p','Один снимок для этой записи. JPG, PNG или WebP; большие фото уменьшим перед загрузкой.','sub'),actions);
+ const capture=file=>{if(limits.remaining&&limits.remaining()<1){message('Лимит фото достигнут.');return;}return onPhoto(limits.multiple?[file]:file);};
+ actions.append(cameraButton(cameraText,()=>heading.textContent,capture),devicePhotoButton(uploadText,onPhoto,limits));
+ panel.append(heading,make('p',limits.multiple?'До одного фото на каждую единицу этого типа. JPG, PNG или WebP; большие фото уменьшим.':'JPG, PNG или WebP; большие фото уменьшим перед загрузкой.','sub'),actions);
  return panel;
 }
 function sendPhoto(path,file){return api(path,{method:'PUT',headers:{'Content-Type':file.type,'X-Photo-Filename':encodeURIComponent(file.name)},body:file});}
+function mafPhotos(item){return item.photos||(item.photo_id?[{id:item.photo_id}]:[]);}
+function limitPhotoChoice(panel,count,quantity,pending=false){
+ let counter=panel.querySelector('.photo-count');
+ if(!counter){counter=make('p',null,'photo-count');counter.setAttribute('role','status');panel.querySelector('.photo-choice-title').after(counter);}
+ counter.textContent=(pending?'Выбрано ':'Загружено ')+count+' из '+quantity;
+ for(const control of panel.querySelectorAll('.photo-choice-actions button,.photo-choice-actions input')){
+  const full=count>=quantity;control.dataset.photoFull=full?'1':'0';control.disabled=full;delete control.dataset.captureBusy;
+ }
+}
+// Один ключ на неопределённый ответ сервера: повтор файла после обрыва
+// подтверждает ту же загрузку, а не занимает ещё одно место.
+const pendingPhotoIds=new Map();
+async function appendMafPhotos(id,files){
+ let saved=0;
+ try{for(const file of files){
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
+  const key=id+':'+digest+':'+file.name;
+  if(!pendingPhotoIds.has(key))pendingPhotoIds.set(key,crypto.randomUUID());
+  await api(base+'/maf/'+id+'/photos',{method:'POST',headers:{'Content-Type':file.type,'X-Photo-Filename':encodeURIComponent(file.name),'Idempotency-Key':pendingPhotoIds.get(key)},body:file});
+  pendingPhotoIds.delete(key);saved++;
+ }}catch(error){if(saved)throw Error('Сохранено '+saved+' из '+files.length+' фото. Остальные добавьте в карточке МАФ. '+error.message);throw error;}
+}
 function mafForm(item,id){
  const form=make('form',null,'maf-form');
  const type=options(types.map(t=>[t.code,t.label]));
- const qty=make('input');qty.type='number';qty.min='1';qty.max='999';qty.required=true;qty.value=String(item?.quantity||1);
+ const qty=make('input');qty.type='number';qty.min=String(Math.max(1,item?mafPhotos(item).length:1));qty.max='999';qty.required=true;qty.value=String(item?.quantity||1);
  const cond=options(Object.entries(conditions));cond.value=item?.condition||'ok';
  const comment=make('input');comment.maxLength=2000;comment.value=item?.comment||'';
- let capturedPhoto;
  if(item)type.value=item.type_code;
  form.append(field('Тип МАФ',type),field('Количество',qty),field('Состояние',cond),field('Комментарий',comment));
  const submit=make('button',item?'Сохранить':'Добавить МАФ','btn primary');submit.type='submit';form.append(submit);
+ let selected=[];
  if(!item){
-  submit.disabled=true;
-  const selected=make('figure',null,'selected-photo');selected.hidden=true;
-  const preview=make('img');preview.alt='Выбранное фото МАФ';
-  const filename=make('figcaption');selected.append(preview,filename);
+  const previews=make('div',null,'selected-photos');
   const status=make('span');status.setAttribute('role','status');
-  let previewUrl;
-  const capture=photoChoice('Фото МАФ · '+(type.selectedOptions[0]?.textContent||'Выберите тип'),'Снять МАФ',file=>{
-   capturedPhoto=file;
-   if(previewUrl)URL.revokeObjectURL(previewUrl);
-   previewUrl=URL.createObjectURL(file);urls.push(previewUrl);preview.src=previewUrl;
-   filename.textContent=file.name;selected.hidden=false;status.textContent='Фото готово — нажмите «Добавить МАФ».';
-   capture.querySelector('.camera-icon').parentElement.lastChild.textContent='Переснять МАФ';
-   submit.disabled=false;
-  });
-  capture.classList.add('maf-capture');capture.append(selected,status);
-  type.onchange=()=>{
-   capturedPhoto=null;submit.disabled=true;selected.hidden=true;preview.removeAttribute('src');
-   if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
-   capture.querySelector('.photo-choice-title').textContent='Фото МАФ · '+type.selectedOptions[0]?.textContent;
-   capture.querySelector('.camera-icon').parentElement.lastChild.textContent='Снять МАФ';
-   status.textContent='Выберите фото для этого типа МАФ.';
+  const capacity=()=>Math.max(0,Number(qty.value)||0);
+  const update=()=>{
+   limitPhotoChoice(capture,selected.length,capacity(),true);
+   const invalid=!selected.length||selected.length>capacity();
+   submit.dataset.invalid=invalid?'1':'0';submit.disabled=invalid;delete submit.dataset.captureBusy;
+   status.textContent=selected.length>capacity()?'Уберите лишние фото или увеличьте количество МАФ.':selected.length?'Фото готовы — нажмите «Добавить МАФ».':'Выберите фото для этого типа МАФ.';
   };
-  submit.before(capture);
+  const render=()=>{
+   previews.replaceChildren();
+   for(const entry of selected){
+    const figure=make('figure',null,'selected-photo'),img=make('img');img.alt='Выбранное фото МАФ';img.src=entry.url;
+    figure.append(img,make('figcaption',entry.file.name),btn('Убрать выбранное фото',()=>{selected=selected.filter(p=>p!==entry);URL.revokeObjectURL(entry.url);render();},'btn mini danger'));previews.append(figure);
+   }update();
+  };
+  const capture=photoChoice('Фото МАФ · '+(type.selectedOptions[0]?.textContent||'Выберите тип'),'Снять МАФ',files=>{
+   if(files.length>capacity()-selected.length){message('Лимит фото достигнут.');return;}
+   for(const file of files){const url=URL.createObjectURL(file);urls.push(url);selected.push({file,url});}render();
+  },'Загрузить с устройства',{multiple:true,remaining:()=>Math.max(0,capacity()-selected.length)});
+  capture.classList.add('maf-capture');capture.append(previews,status);
+  type.onchange=()=>{
+   for(const entry of selected)URL.revokeObjectURL(entry.url);selected=[];
+   capture.querySelector('.photo-choice-title').textContent='Фото МАФ · '+type.selectedOptions[0]?.textContent;render();
+  };
+  qty.oninput=update;submit.before(capture);update();
  }
  form.onsubmit=e=>{e.preventDefault();const body={type_code:type.value,quantity:Number(qty.value),condition:cond.value,comment:comment.value};
-  if(!item&&!capturedPhoto)return;
+  if(!item&&(!selected.length||selected.length>body.quantity))return;
   mutate(async()=>{if(item){await post(base+'/maf/'+item.id,body,'PATCH');}
    else{const created=await post(base+'/sites/'+id+'/maf',body);
-    try{await sendPhoto(base+'/maf/'+created.id+'/photo',capturedPhoto);}
-    catch(err){throw Error('МАФ сохранён, но фото не загружено. Добавьте кадр к его карточке: '+err.message);}
-   }},item?'МАФ обновлён':'МАФ и фотография сохранены');
+    try{await appendMafPhotos(created.id,selected.map(entry=>entry.file));}
+    catch(err){throw Error('МАФ сохранён, но не все фото загружены. Добавьте недостающие кадры к его карточке: '+err.message);}
+   }},item?'МАФ обновлён':selected.length===1?'МАФ и фотография сохранены':'МАФ и фотографии сохранены');
  };return form;
 }
 function renderDetail(d,w,seq){
@@ -420,7 +448,7 @@ function renderDetail(d,w,seq){
   detail.append(top);
   const frames=photos.map((item,index)=>({id:'overview:'+item.id,label:'Обзорное фото '+(index+1)})).reverse();
   for(const item of items){
-   if(item.photo_id)frames.push({id:'maf:'+item.id,label:'МАФ · '+item.type_label});
+   mafPhotos(item).forEach((image,index)=>frames.push({id:'maf:'+item.id+':'+image.id,label:'МАФ · '+item.type_label+' · фото '+(index+1)}));
   }
   map=sitePhotoMap(panel,s,frames,seq);
  }
@@ -455,17 +483,25 @@ function renderDetail(d,w,seq){
  }
  for(const item of items){
   const row=make('div',null,'maf-item'),body=make('div',null,'maf-body');
-  if(item.photo_id){const img=make('img',null,'maf-photo');img.alt='Фото МАФ';row.append(img);photo(flow+'/maf/'+item.id+'/photo',img,seq,blob=>map?.receive('maf:'+item.id,blob));}
-  else row.append(make('div','Нет фото','maf-photo placeholder'));
+  const images=mafPhotos(item),gallery=make('div',null,'maf-gallery');
+  if(!images.length)gallery.append(make('div','Нет фото','maf-photo placeholder'));
+  for(const image of images){
+   const box=make('figure'),img=make('img',null,'maf-photo');img.alt='Фото МАФ · '+item.type_label;
+   box.append(img,make('figcaption',image.photo_filename||'Фото МАФ'));
+   if(writable)box.append(btn('Убрать фото',()=>{if(confirm('Убрать этот снимок из текущей оцифровки? История сохранится.'))mutate(()=>api(base+'/maf/'+item.id+'/photos/'+image.id,{method:'DELETE'}),'Фотография убрана');},'btn mini danger'));
+   gallery.append(box);photo(base+'/maf/'+item.id+'/photos/'+image.id,img,seq,blob=>map?.receive('maf:'+item.id+':'+image.id,blob));
+  }row.append(gallery);
   body.append(make('b',item.type_label+' × '+item.quantity),make('div',conditions[item.condition]||item.condition,'meta'));if(item.comment)body.append(make('p',item.comment,'comment'));
   if(writable){
    const controls=make('div',null,'maf-actions'),edit=make('div');
-   const upload=photoChoice('Фото МАФ · '+item.type_label,item.photo_id?'Переснять МАФ':'Снять МАФ',
-    file=>mutate(()=>sendPhoto(base+'/maf/'+item.id+'/photo',file),'Фото МАФ сохранено'));
+   const upload=photoChoice('Фото МАФ · '+item.type_label,'Снять МАФ',
+    files=>mutate(()=>appendMafPhotos(item.id,files),'Фото МАФ сохранено'),'Загрузить с устройства',{multiple:true,remaining:()=>Math.max(0,item.quantity-images.length)});
+   limitPhotoChoice(upload,images.length,item.quantity);
    controls.append(btn('Изменить',()=>{if(edit.childNodes.length)edit.replaceChildren();else edit.append(mafForm(item,id));},'btn mini'),
     btn('Убрать МАФ',()=>{if(confirm('Убрать МАФ из текущей оцифровки?'))mutate(()=>api(base+'/maf/'+item.id,{method:'DELETE'}),'МАФ убран');},'btn mini danger'));
    body.append(upload,controls,edit);
   }
+  if(!writable)body.append(make('p','Загружено '+images.length+' из '+item.quantity,'photo-count'));
   row.append(body);detail.append(row);
  }
  if(!items.length&&!writable)detail.append(make('p','МАФ не добавлены.','sub'));

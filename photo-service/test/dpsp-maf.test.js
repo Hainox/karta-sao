@@ -18,6 +18,10 @@ const poolFor = (overrides = {}) => {
     if (sql.includes('SELECT 1 FROM dpsp_maf_types')) return { rows: [{ '?': 1 }], rowCount: 1 };
     if (sql.includes('SELECT 1 FROM playground_photo_points')) return { rows: [{ id: POINT }], rowCount: 1 };
     if (sql.includes('INSERT INTO dpsp_maf_items')) return { rows: [], rowCount: 1 };
+    if (sql.includes('SELECT m.point_id FROM dpsp_maf_items')) return { rows: [{ point_id: POINT }], rowCount: 1 };
+    if (sql.includes('SELECT id FROM playground_photo_points')) return { rows: [{ id: POINT }], rowCount: 1 };
+    if (sql.includes('SELECT m.id,m.quantity')) return { rows: [{ id: MAF, quantity: 2 }], rowCount: 1 };
+    if (sql.includes('SELECT count(*)::int AS count FROM dpsp_maf_photos')) return { rows: [{ count: 1 }], rowCount: 1 };
     if (sql.includes('SELECT id FROM dpsp_maf_items')) return { rows: [{ id: MAF }], rowCount: 1 };
     if (sql.includes('SELECT * FROM (') ) return { rows: overrides.sites ?? [], rowCount: overrides.sites?.length ?? 0 };
     if (sql.includes('dpsp_maf_types t ON t.code=m.type_code') && sql.includes('JOIN playground_photo_points')) {
@@ -85,7 +89,7 @@ test('PUT /maf/:id/photo заменяет активный снимок и вы�
   const router = routerFor(pool);
   const handler = route(router, '/maf/:id/photo', 'put').at(-1);
   const res = response();
-  await handler({ params: { id: MAF }, body: JPEG, get: (name) => (name === 'content-type' ? 'image/jpeg' : 'kachel.jpg'), user: { sub: 'u1' } }, res, (e) => { throw e; });
+  await handler({ params: { id: MAF }, body: JPEG, get: (name) => ({'content-type':'image/jpeg','x-photo-filename':'kachel.jpg'}[name]), user: { sub: 'u1' } }, res, (e) => { throw e; });
   assert.equal(res.code, 201);
   assert.match(res.body.thumb_token, /^[0-9a-f]{32}$/);
   assert.ok(pool.calls.some((c) => c.sql.includes("SET status='superseded'")));

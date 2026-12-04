@@ -1,3 +1,4 @@
+import { mafPhotoColumns, mafPhotoJoin } from './dpsp-maf-photos.js';
 import crypto from 'node:crypto';
 import express from 'express';
 import { createDpspCaptureRouter, captureThumbnailHandler } from './dpsp-capture.js';
@@ -46,19 +47,17 @@ const summaryQuery=`SELECT p.district,count(*)::int AS sites,count(c.point_id)::
  WHERE p.retired_at IS NULL GROUP BY p.district ORDER BY p.district`;
 
 const itemsQuery=`SELECT m.id,m.type_code,t.label AS type_label,m.quantity,m.condition,m.comment,m.created_at,m.updated_at,
- ph.id AS photo_id,(SELECT tk.token FROM dpsp_maf_photo_tokens tk WHERE tk.photo_id=ph.id AND tk.revoked_at IS NULL
-  ORDER BY tk.created_at DESC LIMIT 1) AS photo_token
+ ${mafPhotoColumns}
  FROM dpsp_maf_items m JOIN dpsp_maf_types t ON t.code=m.type_code
- LEFT JOIN dpsp_maf_photos ph ON ph.item_id=m.id AND ph.status='active'
+ ${mafPhotoJoin}
  WHERE m.point_id=$1 AND m.retired_at IS NULL ORDER BY t.sort,m.created_at,m.id`;
 
 const mafSheetQuery=`SELECT m.id,m.point_id,p.source_id,p.district,p.kind,p.address,m.type_code,t.label AS type_label,
  m.quantity,m.condition,m.comment,m.created_at,m.updated_at,
- ph.id AS photo_id,(SELECT tk.token FROM dpsp_maf_photo_tokens tk WHERE tk.photo_id=ph.id AND tk.revoked_at IS NULL
-  ORDER BY tk.created_at DESC LIMIT 1) AS photo_token
+ ${mafPhotoColumns}
  FROM dpsp_maf_items m JOIN dpsp_maf_types t ON t.code=m.type_code
  JOIN playground_photo_points p ON p.id=m.point_id
- LEFT JOIN dpsp_maf_photos ph ON ph.item_id=m.id AND ph.status='active'
+ ${mafPhotoJoin}
  WHERE m.retired_at IS NULL ORDER BY p.district,p.kind,p.source_row,m.created_at,m.id`;
 
 // Фильтры списка площадок: вычисляемые колонки (maf_count, checked_at) живут
@@ -150,6 +149,45 @@ export function createDpspMafRouter({pool,authenticate}) {
  const audit=(client,userId,action,objectKey,metadata)=>client.query(
   'INSERT INTO audit_log (actor_user_id,action,object_key,metadata) VALUES ($1,$2,$3,$4::jsonb)',
   [userId,action,objectKey,JSON.stringify(metadata)]);
+ // Все изменения блокируют сначала площадку, затем запись МАФ, как submit.
+ // Это сериализует загрузку/изменение количества и не даёт обойти приёмку.
+ const fail=(status,message)=>Object.assign(new Error(message),{status});
+ const transaction=async action=>{
+  const c=await pool.connect();
+  try{await c.query('BEGIN');const value=await action(c);await c.query('COMMIT');return value;}
+  catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ };
+ const lockMaf=async(c,id,user)=>{
+  const params=[id],scope=dpspPointChildClause(user,'m',params);
+  const {rows:[found]}=await c.query(`SELECT m.point_id FROM dpsp_maf_items m WHERE m.id=$1 AND m.retired_at IS NULL${scope}`,params);
+  if(!found)throw fail(404,'МАФ не найден.');
+  const parentParams=[found.point_id],parentScope=dpspDistrictClause(user,'district',parentParams);
+  if(!(await c.query(`SELECT id FROM playground_photo_points WHERE id=$1 AND retired_at IS NULL${parentScope} FOR UPDATE`,parentParams)).rowCount)
+   throw fail(404,'Площадка не найдена.');
+  const {rows:[w]}=await c.query('SELECT state FROM dpsp_capture_workflow WHERE point_id=$1',[found.point_id]);
+  if(w&&w.state!=='rework')throw fail(409,'Объект уже передан на приёмку. Обновите список.');
+  const {rows:[item]}=await c.query(`SELECT m.id,m.quantity FROM dpsp_maf_items m WHERE m.id=$1 AND m.retired_at IS NULL${scope} FOR UPDATE`,params);
+  if(!item)throw fail(404,'МАФ не найден.');
+  return item;
+ };
+ router.param('photoId',(req,res,next,id)=>UUID.test(id)?next():res.status(400).json({error:'Неверный ID фото.'}));
+ router.get('/maf/:id/photos/:photoId',async(req,res,next)=>{try{
+  const params=[req.params.id,req.params.photoId],scope=dpspPointChildClause(req.user,'m',params);
+  const {rows:[photo]}=await pool.query(`SELECT f.photo_bytes,f.photo_mime_type FROM dpsp_maf_photos f
+   JOIN dpsp_maf_items m ON m.id=f.item_id JOIN playground_photo_points p ON p.id=m.point_id
+   WHERE m.id=$1 AND f.id=$2 AND m.retired_at IS NULL AND p.retired_at IS NULL AND f.status='active'${scope}`,params);
+  if(!photo)throw fail(404,'Фото МАФ не найдено.');
+  res.set('Cache-Control','private, no-store').type(photo.photo_mime_type).send(photo.photo_bytes);
+ }catch(e){next(e)}});
+ router.delete('/maf/:id/photos/:photoId',async(req,res,next)=>{try{
+  await transaction(async c=>{
+   await lockMaf(c,req.params.id,req.user);
+   const removed=await c.query("UPDATE dpsp_maf_photos SET status='superseded' WHERE item_id=$1 AND id=$2 AND status='active'",[req.params.id,req.params.photoId]);
+   if(!removed.rowCount)throw fail(404,'Фото МАФ не найдено.');
+   await c.query('UPDATE dpsp_maf_photo_tokens SET revoked_at=now() WHERE photo_id=$1 AND revoked_at IS NULL',[req.params.photoId]);
+   await audit(c,req.user.sub,'dpsp_maf_photo_removed',req.params.id,{photoId:req.params.photoId});
+  });res.json({removed:true});
+ }catch(e){next(e)}});
  router.get('/summary',async(req,res,next)=>{try{
   const {rows}=await pool.query(summaryQuery);
   const totals=rows.reduce((acc,row)=>({sites:acc.sites+row.sites,checked:acc.checked+row.checked,maf:acc.maf+row.maf,photos:acc.photos+row.photos}),
@@ -217,49 +255,60 @@ export function createDpspMafRouter({pool,authenticate}) {
   if(!fields.length)return res.status(422).json({error:'Нет изменений.'});
   if(parsed.type_code&&!(await pool.query('SELECT 1 FROM dpsp_maf_types WHERE code=$1',[parsed.type_code])).rows[0])
    return res.status(422).json({error:'Неизвестный тип МАФ.'});
-  const params=[req.params.id,...fields.map(f=>parsed[f])];
-  const scope=dpspPointChildClause(req.user,'dpsp_maf_items',params);
-  const updated=await pool.query(`UPDATE dpsp_maf_items SET ${fields.map((field,i)=>`${field}=$${i+2}`).join(',')},updated_at=now()
-   WHERE id=$1 AND retired_at IS NULL${scope} RETURNING id`,params);
-  if(!updated.rowCount)return res.status(404).json({error:'МАФ не найден.'});
-  await audit(pool,req.user.sub,'dpsp_maf_updated',req.params.id,{changes:fields});
-  res.json({id:updated.rows[0].id});
+  await transaction(async c=>{
+   await lockMaf(c,req.params.id,req.user);
+   await c.query(`UPDATE dpsp_maf_items SET ${fields.map((field,i)=>`${field}=$${i+2}`).join(',')},updated_at=now() WHERE id=$1`,[req.params.id,...fields.map(f=>parsed[f])]);
+   await audit(c,req.user.sub,'dpsp_maf_updated',req.params.id,{changes:fields});
+  });res.json({id:req.params.id});
  }catch(e){next(e)}});
  router.delete('/maf/:id',async(req,res,next)=>{try{
-  const params=[req.params.id];
-  const scope=dpspPointChildClause(req.user,'dpsp_maf_items',params);
-  const retired=await pool.query(`UPDATE dpsp_maf_items SET retired_at=now() WHERE id=$1 AND retired_at IS NULL${scope} RETURNING id`,params);
-  if(!retired.rowCount)return res.status(404).json({error:'МАФ не найден.'});
-  await pool.query('UPDATE dpsp_maf_photo_tokens SET revoked_at=now() WHERE item_id=$1 AND revoked_at IS NULL',[req.params.id]);
-  await audit(pool,req.user.sub,'dpsp_maf_retired',req.params.id,{});
-  res.json({retired:true});
+  await transaction(async c=>{
+   await lockMaf(c,req.params.id,req.user);
+   await c.query('UPDATE dpsp_maf_items SET retired_at=now() WHERE id=$1',[req.params.id]);
+   await c.query('UPDATE dpsp_maf_photo_tokens SET revoked_at=now() WHERE item_id=$1 AND revoked_at IS NULL',[req.params.id]);
+   await audit(c,req.user.sub,'dpsp_maf_retired',req.params.id,{});
+  });res.json({retired:true});
  }catch(e){next(e)}});
- // Снимок МАФ: замена переводит старый в «superseded» и отзывает его токен,
- // поэтому устаревшая ссылка в таблице перестаёт открываться сразу.
- router.put('/maf/:id/photo',express.raw({type:['image/jpeg','image/png','image/webp'],limit:'5mb'}),async(req,res,next)=>{
+ // POST добавляет снимок. Старый PUT заменяет только одиночное фото;
+ // многоснимочную галерею старый клиент не может незаметно стереть.
+ const uploadPhoto=replace=>async(req,res,next)=>{
   const valid=validatePhotoUpload(req.body,req.get('content-type'));
   if(!valid.valid)return res.status(422).json({error:valid.error});
-  let c;
+  const suppliedId=req.get('idempotency-key');
+  if(suppliedId&&!UUID.test(suppliedId))return res.status(400).json({error:'Неверный ID фото.'});
   try{
-   c=await pool.connect();await c.query('BEGIN');
-   const params=[req.params.id];
-   const scope=dpspPointChildClause(req.user,'dpsp_maf_items',params);
-   const item=await c.query(`SELECT id FROM dpsp_maf_items WHERE id=$1 AND retired_at IS NULL${scope} FOR UPDATE`,params);
-   if(!item.rows[0]){await c.query('ROLLBACK');return res.status(404).json({error:'МАФ не найден.'})}
-   await c.query(`UPDATE dpsp_maf_photos SET status='superseded' WHERE item_id=$1 AND status='active'`,[req.params.id]);
-   const photoId=crypto.randomUUID();
-   await c.query(`INSERT INTO dpsp_maf_photos (id,item_id,status,photo_bytes,photo_mime_type,photo_filename,photo_size,uploaded_by)
-    VALUES ($1,$2,'active',$3,$4,$5,$6,$7)`,
-    [photoId,req.params.id,req.body,valid.mimeType,safePhotoFilename(req.get('x-photo-filename')),req.body.length,req.user.sub]);
-   await c.query('UPDATE dpsp_maf_photo_tokens SET revoked_at=now() WHERE item_id=$1 AND revoked_at IS NULL',[req.params.id]);
-   const token=crypto.randomBytes(16).toString('hex');
-   await c.query('INSERT INTO dpsp_maf_photo_tokens (token,photo_id,item_id) VALUES ($1,$2,$3)',[token,photoId,req.params.id]);
-   await audit(c,req.user.sub,'dpsp_maf_photo_uploaded',req.params.id,{photoId,itemId:req.params.id});
-   await c.query('COMMIT');
-   res.status(201).json({photo_id:photoId,thumb_token:token});
-  }catch(e){if(c)try{await c.query('ROLLBACK')}catch{};next(e)}
-  finally{if(c)c.release()}
- });
+   const result=await transaction(async c=>{
+    const item=await lockMaf(c,req.params.id,req.user);
+    const photoId=suppliedId||crypto.randomUUID();
+    if(!replace&&suppliedId){
+     const {rows:[previous]}=await c.query(`SELECT f.item_id,f.status,f.photo_bytes,f.photo_mime_type,t.token
+      FROM dpsp_maf_photos f LEFT JOIN dpsp_maf_photo_tokens t ON t.photo_id=f.id AND t.revoked_at IS NULL WHERE f.id=$1`,[photoId]);
+     if(previous){
+      if(previous.item_id!==item.id||previous.status!=='active'||previous.photo_mime_type!==valid.mimeType||!previous.photo_bytes.equals(req.body))
+       throw fail(409,'ID снимка уже использован. Обновите карточку.');
+      return {photo_id:photoId,thumb_token:previous.token,repeated:true};
+     }
+    }
+    const {rows:[{count}]}=await c.query("SELECT count(*)::int AS count FROM dpsp_maf_photos WHERE item_id=$1 AND status='active'",[item.id]);
+    if(replace&&count>1)throw fail(409,'У МАФ несколько фото. Обновите кабинет и выберите конкретный снимок.');
+    if(!replace&&count>=item.quantity)throw fail(422,'Лимит фото достигнут. Увеличьте количество МАФ или уберите лишний снимок.');
+    if(replace){
+     await c.query("UPDATE dpsp_maf_photos SET status='superseded' WHERE item_id=$1 AND status='active'",[item.id]);
+     await c.query('UPDATE dpsp_maf_photo_tokens SET revoked_at=now() WHERE item_id=$1 AND revoked_at IS NULL',[item.id]);
+    }
+    await c.query(`INSERT INTO dpsp_maf_photos (id,item_id,status,photo_bytes,photo_mime_type,photo_filename,photo_size,uploaded_by)
+     VALUES ($1,$2,'active',$3,$4,$5,$6,$7)`,
+     [photoId,item.id,req.body,valid.mimeType,safePhotoFilename(req.get('x-photo-filename')),req.body.length,req.user.sub]);
+    const token=crypto.randomBytes(16).toString('hex');
+    await c.query('INSERT INTO dpsp_maf_photo_tokens (token,photo_id,item_id) VALUES ($1,$2,$3)',[token,photoId,item.id]);
+    await audit(c,req.user.sub,'dpsp_maf_photo_uploaded',item.id,{photoId,itemId:item.id});
+    return {photo_id:photoId,thumb_token:token};
+   });res.status(result.repeated?200:201).json(result);
+  }catch(e){next(e)}
+ };
+ const rawPhoto=express.raw({type:['image/jpeg','image/png','image/webp'],limit:'5mb'});
+ router.post('/maf/:id/photos',rawPhoto,uploadPhoto(false));
+ router.put('/maf/:id/photo',rawPhoto,uploadPhoto(true));
  // Отметка «оцифровано»: площадка без МАФ — тоже результат оцифровки.
  router.post('/sites/:id/check',async(req,res,next)=>{try{
   const checked=(req.body||{}).checked!==false;
@@ -289,6 +338,6 @@ export function createDpspMafRouter({pool,authenticate}) {
    dictionaries:await dictionaries(pool),
   });
  }catch(e){next(e)}});
- router.use((err,_req,res,next)=>err.code==='55000'?res.status(409).json({error:'Объект уже передан на приёмку. Обновите список.'}):next(err));
+ router.use((err,_req,res,next)=>err.constraint==='dpsp_maf_photo_capacity'?res.status(422).json({error:err.message}):err.status?res.status(err.status).json({error:err.message}):err.code==='55000'?res.status(409).json({error:'Объект уже передан на приёмку. Обновите список.'}):next(err));
  return router;
 }
