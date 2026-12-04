@@ -188,3 +188,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  #camera .buttons{flex-wrap:nowrap}
  #cameraSnap{flex:2;min-height:52px}
 }
+
+/* Галерея одной записи МАФ: количество снимков ограничено её количеством. */
+.photo-count{font-weight:600;margin:6px 0;color:var(--brand)}
+.maf-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;flex:0 1 36%;min-width:0}
+.maf-gallery figure{margin:0;min-width:0}.maf-gallery .maf-photo{width:100%;height:130px;margin:0}
+.maf-gallery figcaption{font-size:11px;overflow-wrap:anywhere;color:var(--muted)}
+.selected-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.selected-photo{flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px}
+@media(max-width:760px){.maf-gallery{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}.selected-photos{grid-template-columns:minmax(0,1fr)}}

@@ -76,9 +76,40 @@ try {
  assert.equal((await upload('/maf/'+maf+'/photo',local)).status,201);
  assert.equal((await call('/workflow/maf/'+maf+'/photo','GET',undefined,local)).status,200);
  assert.equal((await call('/workflow/maf/'+maf+'/photo','GET',undefined,outsider)).status,404);
+
+ // Несколько снимков одного типа: лимит = количеству, права и история сохраняются.
+ assert.equal((await call('/maf/'+maf,'PATCH',{quantity:6},local)).status,200);
+ const append=(photoId,role=local)=>fetch(base+'/maf/'+maf+'/photos',{method:'POST',headers:{'x-role':role,'content-type':'image/png','idempotency-key':photoId},body:png});
+ const {randomUUID}=await import('node:crypto');
+ const retryId=randomUUID();
+ assert.equal((await append(retryId,outsider)).status,404);
+ assert.equal((await append(retryId)).status,201);
+ assert.equal((await append(retryId)).status,200); // Повтор ответа после обрыва не создаёт дубликат.
+ const concurrent=await Promise.all(Array.from({length:7},()=>append(randomUUID())));
+ assert.equal(concurrent.filter(r=>r.status===201).length,4);
+ assert.equal(concurrent.filter(r=>r.status===422).length,3);
+ let saved=(await (await call('/sites/'+point,'GET',undefined,local)).json()).items;
+ assert.equal(saved.length,1);assert.equal(saved[0].photos.length,6);
+ assert.equal((await call('/maf/'+maf,'PATCH',{quantity:5},local)).status,422);
+ await assert.rejects(pool.query('UPDATE dpsp_maf_items SET quantity=5 WHERE id=$1',[maf]),e=>e.constraint==='dpsp_maf_photo_capacity');
+ assert.equal((await upload('/maf/'+maf+'/photo',local)).status,409); // Старый клиент не стирает галерею.
+ const removeId=saved[0].photos[1].id;
+ assert.equal((await call('/maf/'+maf+'/photos/'+removeId,'GET',undefined,outsider)).status,404);
+ assert.equal((await call('/maf/'+maf+'/photos/'+removeId,'DELETE',undefined,outsider)).status,404);
+ assert.equal((await call('/maf/'+maf+'/photos/'+removeId,'DELETE',undefined,local)).status,200);
+ const removed=(await pool.query('SELECT status,photo_bytes FROM dpsp_maf_photos WHERE id=$1',[removeId])).rows[0];
+ assert.equal(removed.status,'superseded');assert.deepEqual(removed.photo_bytes,png);
+ assert.equal((await call('/maf/'+maf+'/photos/'+removeId,'GET',undefined,local)).status,404);
+ assert.equal((await append(randomUUID())).status,201);
+ execFileSync(process.execPath,['scripts/migrate.js']); // Повтор миграций после нескольких фото.
+ const snapshot=await (await call('/workflow/sheet.json')).json();
+ assert.equal(snapshot.maf.filter(row=>row.maf_id===maf).length,1);
+ assert.equal(snapshot.maf.find(row=>row.maf_id===maf).photos.length,6);
  assert.equal((await call(w+'/submit','POST',{},local)).status,200);
  assert.ok(!(await (await call('/workflow/sites')).json()).sites.some(p=>p.point_id===point));
  assert.ok((await (await call('/workflow/sites?queue=review')).json()).sites.some(p=>p.point_id===point));
+ assert.equal((await append(randomUUID())).status,409);
+ assert.equal((await call('/maf/'+maf+'/photos/'+retryId,'DELETE')).status,409);
  assert.equal((await upload(w+'/photos')).status,409);
  assert.equal((await call('/maf/'+maf,'PATCH',{quantity:2})).status,409);
  const client=await pool.connect();

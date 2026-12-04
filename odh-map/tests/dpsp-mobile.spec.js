@@ -224,7 +224,7 @@ test('оцифровка: после ошибки загрузки фото мо
       await route.fulfill({ json: { id: maf.id } });
       return true;
     }
-    if (path.endsWith(`/maf/${maf.id}/photo`) && route.request().method() === 'PUT') {
+    if (path.endsWith(`/maf/${maf.id}/photos`) && route.request().method() === 'POST') {
       photoPuts += 1;
       expect(route.request().headers()['content-type']).toBe('image/jpeg');
       if (photoPuts === 1) {
@@ -235,7 +235,7 @@ test('оцифровка: после ошибки загрузки фото мо
       }
       return true;
     }
-    if (path.endsWith(`/maf/${maf.id}/photo`) && route.request().method() === 'GET') {
+    if (path.endsWith(`/maf/${maf.id}/photos/saved-photo`) && route.request().method() === 'GET') {
       await route.fulfill({ contentType: 'image/jpeg', body: storedPhoto });
       return true;
     }
@@ -261,7 +261,7 @@ test('оцифровка: после ошибки загрузки фото мо
   await page.getByRole('button', { name: 'Сделать снимок' }).click();
   await page.getByRole('button', { name: 'Добавить МАФ', exact: true }).click();
 
-  await expect(page.locator('#message')).toContainText('МАФ сохранён, но фото не загружено');
+  await expect(page.locator('#message')).toContainText('МАФ сохранён, но не все фото загружены');
   const mafCard = page.locator('.maf-item').filter({ hasText: 'Скамья × 1' });
   await expect(mafCard).toBeVisible();
   await mafCard.getByRole('button', { name: 'Снять МАФ' }).click();
@@ -308,7 +308,7 @@ for (const review of [false, true]) {
 const devicePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=', 'base64');
 const deviceFile = { name: 'Фото с устройства.png', mimeType: 'image/png', buffer: devicePng };
 
-async function setupDevicePhotos(page, { failFirst = false } = {}) {
+async function setupDevicePhotos(page, { failFirst = false, failAttempt = 0 } = {}) {
   const items = [
     { id: '00000000-0000-4000-8000-000000000001', type_code: 'swing', type_label: 'Качели', quantity: 1, condition: 'ok', photo_id: null },
     { id: '00000000-0000-4000-8000-000000000002', type_code: 'bench', type_label: 'Скамья', quantity: 2, condition: 'ok', photo_id: null },
@@ -327,20 +327,20 @@ async function setupDevicePhotos(page, { failFirst = false } = {}) {
       const item = { ...body, id: '00000000-0000-4000-8000-000000000003', type_label: body.type_code === 'bench' ? 'Скамья' : 'Качели', photo_id: null };
       items.push(item);
       await route.fulfill({ json: { id: item.id } });
-    } else if (/\/maf\/[^/]+\/photo$/.test(path) && request.method() === 'PUT') {
+    } else if (/\/maf\/[^/]+\/photos$/.test(path) && request.method() === 'POST') {
       photoAttempts++;
-      if (failFirst && photoAttempts === 1) {
+      if ((failFirst && photoAttempts === 1) || photoAttempts === failAttempt) {
         await route.fulfill({ status: 503, json: { error: 'Ошибка загрузки с устройства' } });
       } else {
-        const item = items.find(row => path.endsWith(`/maf/${row.id}/photo`));
+        const item = items.find(row => path.endsWith(`/maf/${row.id}/photos`));
         uploads.push({ item: item.id, bytes: request.postDataBuffer(), headers: request.headers() });
-        item.photo_id = 'device-photo';
+        item.photos ||= []; item.photos.push({id:request.headers()['idempotency-key'], photo_filename:'test.png'}); item.photo_id = item.photos[0].id;
         await route.fulfill({ json: {} });
       }
     } else if (path.endsWith(`/workflow/sites/${id}/photos`) && request.method() === 'PUT') {
       overviews.push(request.postDataBuffer());
       await route.fulfill({ json: {} });
-    } else if (/\/maf\/[^/]+\/photo$/.test(path)) {
+    } else if (/\/maf\/[^/]+\/photos?/.test(path)) {
       await route.fulfill({ contentType: 'image/png', body: devicePng });
     } else return false;
     return true;
@@ -358,7 +358,7 @@ for (const width of [390, 1280]) {
     const bench = page.locator('.maf-item').filter({ hasText: 'Скамья × 2' });
     await expect(swings.locator('input[type=file]')).toHaveCount(1);
     await expect(bench.locator('input[type=file]')).toHaveCount(1);
-    expect(await bench.locator('input[type=file]').getAttribute('multiple')).toBeNull();
+    expect(await bench.locator('input[type=file]').getAttribute('multiple')).not.toBeNull();
     expect(await bench.locator('input[type=file]').getAttribute('capture')).toBeNull();
     await page.screenshot({ path: testInfo.outputPath(`maf-upload-${width}.png`), fullPage: true });
     await bench.locator('input[type=file]').setInputFiles(deviceFile);
@@ -444,4 +444,76 @@ test('фото с устройства: Back во время подготовк�
   await expect(page.getByRole('button', { name: /Тестовая площадка/ })).toBeEnabled();
   expect(state.uploads).toHaveLength(0);
   expect(state.creations).toHaveLength(0);
+});
+
+for(const width of [390,1280])test(`МАФ ${width}: количество ограничивает галерею, повторная загрузка добавляет снимок`,async({page},testInfo)=>{
+ await page.setViewportSize({width,height:844});
+ const state=await setupDevicePhotos(page);
+ const form=page.locator('.add-maf');
+ await form.getByLabel('Количество',{exact:true}).fill('6');
+ await form.locator('input[type=file]').setInputFiles(Array.from({length:6},(_,i)=>({...deviceFile,name:`urn-${i}.png`})));
+ await expect(form.locator('.selected-photo')).toHaveCount(6);
+ await expect(form.locator('.photo-count')).toHaveText('Выбрано 6 из 6');
+ await expect(form.getByRole('button',{name:'Загрузить с устройства',exact:true})).toBeDisabled();
+ await form.getByLabel('Количество',{exact:true}).fill('5');
+ await expect(form.getByRole('button',{name:'Добавить МАФ',exact:true})).toBeDisabled();
+ await form.getByLabel('Количество',{exact:true}).fill('6');
+ await form.getByRole('button',{name:'Добавить МАФ',exact:true}).click();
+ await expect(page.locator('#message')).toHaveText('МАФ и фотографии сохранены');
+ expect(state.uploads).toHaveLength(6);
+ const saved=page.locator('.maf-item').filter({hasText:'Качели × 6'});
+ await expect(saved.locator('img.maf-photo')).toHaveCount(6);
+ await expect(saved.locator('.photo-count')).toHaveText('Загружено 6 из 6');
+ await page.screenshot({path:testInfo.outputPath(`maf-six-${width}.png`),fullPage:true});
+ await page.reload();await page.locator('.item').click();
+ await expect(saved.locator('img.maf-photo')).toHaveCount(6);
+ const bench=page.locator('.maf-item').filter({hasText:'Скамья × 2'});
+ await bench.locator('input[type=file]').setInputFiles([deviceFile,{...deviceFile,name:'second.png'}]);
+ await expect(bench.locator('img.maf-photo')).toHaveCount(2);
+ await expect(bench.getByRole('button',{name:'Загрузить с устройства',exact:true})).toBeDisabled();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('МАФ: предел проверяется до загрузки, снимки можно добавлять по одному',async({page})=>{
+ const state=await setupDevicePhotos(page);
+ const bench=page.locator('.maf-item').filter({hasText:'Скамья × 2'});
+ await bench.locator('input[type=file]').setInputFiles(deviceFile);
+ await expect(bench.locator('.photo-count')).toHaveText('Загружено 1 из 2');
+ await bench.locator('input[type=file]').setInputFiles([deviceFile,{...deviceFile,name:'extra.png'}]);
+ await expect(page.locator('#message')).toContainText('Можно добавить ещё 1 фото');
+ expect(state.uploads).toHaveLength(1);
+ await bench.locator('input[type=file]').setInputFiles({...deviceFile,name:'second.png'});
+ await expect(bench.locator('img.maf-photo')).toHaveCount(2);
+ expect(state.uploads).toHaveLength(2);
+});
+
+test('приёмка МАФ: все фотографии записи видны без удвоения количества',async({page})=>{
+ await setup(page,true,null,async(route,path)=>{
+  if(path.endsWith(`/object-photo-points/dpsp/sites/${id}`)){
+   await route.fulfill({json:{site,items:[{id:'maf-review',type_label:'Урна',quantity:6,condition:'ok',photos:Array.from({length:6},(_,i)=>({id:'photo-'+i,photo_filename:'Урна '+(i+1)}))}]}});return true;
+  }
+  if(path.includes('/maf/maf-review/photos/')){await route.fulfill({contentType:'image/png',body:devicePng});return true;}return false;
+ });
+ await page.goto('http://127.0.0.1:8766/dp-sp-review/');await page.locator('.item').click();
+ await expect(page.locator('.maf-item')).toHaveCount(1);
+ await expect(page.locator('.maf-item img.maf-photo')).toHaveCount(6);
+ await expect(page.locator('.maf-item .photo-count')).toHaveText('Загружено 6 из 6');
+ await expect(page.locator('.maf-item input[type=file]')).toHaveCount(0);
+ await page.locator('.maf-item img.maf-photo').last().click();
+ await expect(page.locator('#viewer')).toBeVisible();
+});
+
+
+test('МАФ: сбой второго снимка сохраняет первый, повтор не создаёт новую запись',async({page})=>{
+ const state=await setupDevicePhotos(page,{failAttempt:2});
+ const form=page.locator('.add-maf');await form.getByLabel('Количество',{exact:true}).fill('3');
+ await form.locator('input[type=file]').setInputFiles(Array.from({length:3},(_,i)=>({...deviceFile,name:`photo-${i}.png`})));
+ await form.getByRole('button',{name:'Добавить МАФ',exact:true}).click();
+ await expect(page.locator('#message')).toContainText('Сохранено 1 из 3 фото');
+ const saved=page.locator('.maf-item').filter({hasText:'Качели × 3'});
+ await expect(saved.locator('img.maf-photo')).toHaveCount(1);
+ await expect(saved.getByRole('button',{name:'Загрузить с устройства',exact:true})).toBeEnabled();
+ await saved.locator('input[type=file]').setInputFiles([1,2].map(i=>({...deviceFile,name:`photo-${i}.png`})));
+ await expect(saved.locator('img.maf-photo')).toHaveCount(3);
+ expect(state.creations).toHaveLength(1);expect(state.uploads).toHaveLength(3);
 });

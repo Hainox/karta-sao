@@ -1,3 +1,4 @@
+import { mafPhotoColumns, mafPhotoJoin } from './dpsp-maf-photos.js';
 import crypto from 'node:crypto';
 import express from 'express';
 import { resizeJpeg } from '../image-resize.js';
@@ -116,11 +117,10 @@ export function createDpspCaptureRouter({pool}){
     LEFT JOIN dpsp_capture_photo_tokens t ON t.photo_id=f.id AND t.revoked_at IS NULL
     WHERE f.status='active' AND p.retired_at IS NULL ORDER BY f.point_id,f.uploaded_at,f.id`);
    const maf=await c.query(`SELECT m.id AS maf_id,m.point_id,m.type_code,t.label AS type_label,m.quantity,m.condition,m.comment,
-    m.updated_at, ph.id AS photo_id,
-    (SELECT tk.token FROM dpsp_maf_photo_tokens tk WHERE tk.photo_id=ph.id AND tk.revoked_at IS NULL ORDER BY tk.created_at DESC LIMIT 1) AS photo_token
+    m.updated_at, ${mafPhotoColumns}
     FROM dpsp_maf_items m JOIN dpsp_maf_types t ON t.code=m.type_code
     JOIN playground_photo_points p ON p.id=m.point_id
-    LEFT JOIN dpsp_maf_photos ph ON ph.item_id=m.id AND ph.status='active'
+    ${mafPhotoJoin}
     WHERE m.retired_at IS NULL AND p.retired_at IS NULL ORDER BY m.point_id,t.sort,m.id`);
    await c.query('COMMIT');
    result={generated_at:new Date().toISOString(),sites:sites.rows,photos:photos.rows,maf:maf.rows};
@@ -170,7 +170,7 @@ export function createDpspCaptureRouter({pool}){
   const params=[req.params.mafId];
   const scope=dpspPointChildClause(req.user,'m',params);
   const {rows}=await pool.query(`SELECT f.photo_bytes,f.photo_mime_type FROM dpsp_maf_photos f JOIN dpsp_maf_items m ON m.id=f.item_id
-      WHERE f.item_id=$1 AND f.status='active' AND m.retired_at IS NULL${scope}`,params);
+      WHERE f.item_id=$1 AND f.status='active' AND m.retired_at IS NULL${scope} ORDER BY f.uploaded_at,f.id LIMIT 1`,params);
   if(!rows[0])throw error(404,'Фото МАФ не найдено.');
   res.type(rows[0].photo_mime_type).send(rows[0].photo_bytes);
  }catch(e){next(e);}});
