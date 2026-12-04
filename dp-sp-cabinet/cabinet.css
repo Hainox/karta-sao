@@ -102,6 +102,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .btn.primary .camera-icon{filter:brightness(0) invert(1)}
 .maf-capture{display:grid;gap:4px}
 .maf-capture span{color:var(--muted);font-size:12px}
+.photo-choice{margin:8px 0;padding:12px;border:1px dashed #91b9aa;border-radius:10px;background:var(--brand-soft);min-width:0}
+.photo-choice-title{display:block;font-size:13px;overflow-wrap:anywhere}
+.photo-choice .sub{margin:4px 0 10px}
+.photo-choice-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.device-photo-control{display:flex;min-width:0}
+.device-photo-control .btn{width:100%}
+.maf-form>.maf-capture{grid-column:1/-1}
+.selected-photo{display:flex;align-items:center;gap:10px;margin:10px 0 0;min-width:0}
+.selected-photo img{width:100px;height:80px;object-fit:contain;background:#fff;border-radius:6px}
+.selected-photo figcaption{font-size:12px;overflow-wrap:anywhere;min-width:0}
+@media(max-width:760px){
+ .photo-choice{padding:12px}.photo-choice-title{font-size:16px}
+ .photo-choice-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ .photo-choice-actions .btn{width:100%;min-height:48px}
+ .selected-photo img{width:80px;height:70px}
+}
 #camera{width:min(620px,94vw)}
 #cameraTitle{margin:0 0 10px;font-size:18px}
 #cameraPreview{display:block;width:100%;max-height:60svh;aspect-ratio:4/3;object-fit:contain;background:#182521;border-radius:8px}

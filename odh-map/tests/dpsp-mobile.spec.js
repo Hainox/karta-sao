@@ -252,7 +252,7 @@ test('оцифровка: после ошибки загрузки фото мо
   await page.locator('.item').click();
   await expect(page.locator('#detail h2')).toHaveText(site.address);
   await expect(page.locator('.add-maf')).toHaveJSProperty('open', true);
-  await expect(page.locator('input[type=file]')).toHaveCount(0);
+  await expect(page.locator('.add-maf input[type=file]')).toHaveCount(1);
   await expect(page.locator('.site-map [data-map="map"]')).toHaveText('55.8, 37.5');
   await expect(page.getByRole('link', { name: 'Открыть на карте района' })).toHaveCount(0);
   await page.getByLabel('Тип МАФ').selectOption('bench');
@@ -304,3 +304,144 @@ for (const review of [false, true]) {
     });
   }
 }
+
+const devicePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=', 'base64');
+const deviceFile = { name: 'Фото с устройства.png', mimeType: 'image/png', buffer: devicePng };
+
+async function setupDevicePhotos(page, { failFirst = false } = {}) {
+  const items = [
+    { id: '00000000-0000-4000-8000-000000000001', type_code: 'swing', type_label: 'Качели', quantity: 1, condition: 'ok', photo_id: null },
+    { id: '00000000-0000-4000-8000-000000000002', type_code: 'bench', type_label: 'Скамья', quantity: 2, condition: 'ok', photo_id: null },
+  ];
+  const uploads = [], creations = [], overviews = [];
+  let photoAttempts = 0;
+  await setup(page, false, null, async (route, path) => {
+    const request = route.request();
+    if (path.endsWith('/dictionaries')) {
+      await route.fulfill({ json: { types: [{ code: 'swing', label: 'Качели' }, { code: 'bench', label: 'Скамья' }], districts: [{ name: 'Аэропорт' }] } });
+    } else if (path.endsWith(`/object-photo-points/dpsp/sites/${id}`)) {
+      await route.fulfill({ json: { site, items } });
+    } else if (path.endsWith(`/sites/${id}/maf`) && request.method() === 'POST') {
+      const body = request.postDataJSON();
+      creations.push(body);
+      const item = { ...body, id: '00000000-0000-4000-8000-000000000003', type_label: body.type_code === 'bench' ? 'Скамья' : 'Качели', photo_id: null };
+      items.push(item);
+      await route.fulfill({ json: { id: item.id } });
+    } else if (/\/maf\/[^/]+\/photo$/.test(path) && request.method() === 'PUT') {
+      photoAttempts++;
+      if (failFirst && photoAttempts === 1) {
+        await route.fulfill({ status: 503, json: { error: 'Ошибка загрузки с устройства' } });
+      } else {
+        const item = items.find(row => path.endsWith(`/maf/${row.id}/photo`));
+        uploads.push({ item: item.id, bytes: request.postDataBuffer(), headers: request.headers() });
+        item.photo_id = 'device-photo';
+        await route.fulfill({ json: {} });
+      }
+    } else if (path.endsWith(`/workflow/sites/${id}/photos`) && request.method() === 'PUT') {
+      overviews.push(request.postDataBuffer());
+      await route.fulfill({ json: {} });
+    } else if (/\/maf\/[^/]+\/photo$/.test(path)) {
+      await route.fulfill({ contentType: 'image/png', body: devicePng });
+    } else return false;
+    return true;
+  });
+  await page.goto('http://127.0.0.1:8766/dp-sp-cabinet/');
+  await page.locator('.item').click();
+  return { uploads, creations, overviews, attempts: () => photoAttempts };
+}
+
+for (const width of [390, 1280]) {
+  test(`фото с устройства ${width}: отдельная загрузка к каждому МАФ`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    const state = await setupDevicePhotos(page);
+    const swings = page.locator('.maf-item').filter({ hasText: 'Качели × 1' });
+    const bench = page.locator('.maf-item').filter({ hasText: 'Скамья × 2' });
+    await expect(swings.locator('input[type=file]')).toHaveCount(1);
+    await expect(bench.locator('input[type=file]')).toHaveCount(1);
+    expect(await bench.locator('input[type=file]').getAttribute('multiple')).toBeNull();
+    expect(await bench.locator('input[type=file]').getAttribute('capture')).toBeNull();
+    await page.screenshot({ path: testInfo.outputPath(`maf-upload-${width}.png`), fullPage: true });
+    await bench.locator('input[type=file]').setInputFiles(deviceFile);
+    await expect(page.locator('#message')).toHaveText('Фото МАФ сохранено');
+    expect(state.uploads).toHaveLength(1);
+    expect(state.uploads[0].item).toBe('00000000-0000-4000-8000-000000000002');
+    expect(state.uploads[0].bytes.equals(devicePng)).toBe(true);
+    expect(state.uploads[0].headers['content-type']).toBe('image/png');
+    await expect(swings.locator('.placeholder')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+test('фото с устройства: смена типа очищает черновик, снимок сохраняется к выбранному типу', async ({ page }) => {
+  const state = await setupDevicePhotos(page);
+  const form = page.locator('.add-maf');
+  await form.locator('input[type=file]').setInputFiles(deviceFile);
+  await expect(form.locator('.selected-photo')).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Добавить МАФ', exact: true })).toBeEnabled();
+  await form.getByLabel('Тип МАФ').selectOption('bench');
+  await expect(form.locator('.selected-photo')).toBeHidden();
+  await expect(form.getByRole('button', { name: 'Добавить МАФ', exact: true })).toBeDisabled();
+  await form.getByRole('button', { name: 'Снять МАФ', exact: true }).click();
+  await expect(page.locator('#cameraTitle')).toHaveText('Фото МАФ · Скамья');
+  await page.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await form.locator('input[type=file]').setInputFiles(deviceFile);
+  await form.getByRole('button', { name: 'Добавить МАФ', exact: true }).click();
+  await expect(page.locator('#message')).toHaveText('МАФ и фотография сохранены');
+  expect(state.creations.map(row => row.type_code)).toEqual(['bench']);
+  expect(state.uploads.map(row => row.item)).toEqual(['00000000-0000-4000-8000-000000000003']);
+});
+
+test('фото с устройства: после сетевой ошибки тот же файл можно загрузить повторно', async ({ page }) => {
+  const state = await setupDevicePhotos(page, { failFirst: true });
+  const bench = page.locator('.maf-item').filter({ hasText: 'Скамья × 2' });
+  await bench.locator('input[type=file]').setInputFiles(deviceFile);
+  await expect(page.locator('#message')).toHaveText('Ошибка загрузки с устройства');
+  await bench.locator('input[type=file]').setInputFiles(deviceFile);
+  await expect(page.locator('#message')).toHaveText('Фото МАФ сохранено');
+  expect(state.attempts()).toBe(2);
+  expect(state.creations).toHaveLength(0);
+});
+
+test('обзор с устройства: один файл загружается только к площадке', async ({ page }) => {
+  const state = await setupDevicePhotos(page);
+  await page.locator('.overview-block input[type=file]').setInputFiles(deviceFile);
+  await expect(page.locator('#message')).toHaveText('Обзорное фото сохранено');
+  expect(state.overviews).toHaveLength(1);
+  expect(state.uploads).toHaveLength(0);
+  expect(state.overviews[0].equals(devicePng)).toBe(true);
+});
+
+test('фото с устройства: неверный файл не создаёт МАФ, большой снимок уменьшается', async ({ page }) => {
+  const state = await setupDevicePhotos(page);
+  const form = page.locator('.add-maf');
+  await form.locator('input[type=file]').setInputFiles({ name: 'wrong.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') });
+  await expect(page.locator('#message')).toContainText('Выберите фото');
+  await expect(form.getByRole('button', { name: 'Добавить МАФ', exact: true })).toBeDisabled();
+  expect(state.creations).toHaveLength(0);
+  const bench = page.locator('.maf-item').filter({ hasText: 'Скамья × 2' });
+  await bench.locator('input[type=file]').setInputFiles({ ...deviceFile, buffer: Buffer.concat([devicePng, Buffer.alloc(6 * 1024 * 1024)]) });
+  await expect(page.locator('#message')).toHaveText('Фото МАФ сохранено');
+  expect(state.uploads[0].bytes.length).toBeLessThan(5 * 1024 * 1024);
+  expect(state.uploads[0].headers['content-type']).toBe('image/jpeg');
+});
+
+test('фото с устройства: Back во время подготовки отменяет загрузку в скрытую карточку', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this);
+      window.deviceDecodeWaiting = true;
+      await new Promise(resolve => { window.releaseDeviceDecode = resolve; });
+    };
+  });
+  const state = await setupDevicePhotos(page);
+  await page.locator('.maf-item').filter({ hasText: 'Скамья × 2' }).locator('input[type=file]').setInputFiles(deviceFile);
+  await page.waitForFunction(() => window.deviceDecodeWaiting);
+  await page.goBack();
+  await expect(page.locator('.queue')).toBeVisible();
+  await page.evaluate(() => window.releaseDeviceDecode());
+  await expect(page.getByRole('button', { name: /Тестовая площадка/ })).toBeEnabled();
+  expect(state.uploads).toHaveLength(0);
+  expect(state.creations).toHaveLength(0);
+});
