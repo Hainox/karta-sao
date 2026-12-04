@@ -147,6 +147,7 @@
     @media(max-width:360px){.park-filters{grid-template-columns:1fr}.park-mode .tab{padding-inline:9px}}
     @media(max-width:800px){.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs{margin-left:0}.toolbar select{min-width:0;width:100%}.toolbar label{flex:1 1 100%}}
   </style>
+<link rel="stylesheet" href="../object-maps/review-hotkeys.css?v=20261204">
 </head>
 <body>
   <header class="topbar">
@@ -232,6 +233,7 @@
         <div><button class="secondary" id="backToList" type="button">← К списку точек</button><h2 id="objectTitle"></h2><div class="meta" id="objectMeta"></div></div>
         <div class="actions"><button class="primary" id="acceptObject" type="button">Принять объект</button><a class="secondary" id="objectMapLink" target="_blank" rel="noopener"><svg class="park-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>Точка на карте района →</a><a class="secondary park-action" id="parkCardGuide" href="guides/park-review.html#check" target="_blank" rel="noopener" hidden>Инструкция</a></div>
       </div>
+      <div id="reviewHotkeys" aria-label="Горячие клавиши приёмки"></div>
       <p id="parkCardHint" class="status park-card-help" hidden>Сверьте парк, положение точки и направление стрелки с фотографией.</p>
       <p class="status" id="objectStatus" role="status"></p>
       <p class="status" id="acceptObjectHint"></p>
@@ -275,6 +277,7 @@
     <div id="photoStage" class="photo-stage"></div>
     <div id="viewerTools"></div>
   </dialog>
+  <script src="../object-maps/review-hotkeys.js?v=20261204"></script>
   <script src="../odh-map/api-config.js"></script><script>if (["127.0.0.1", "localhost"].includes(location.hostname)) ODHApi.setBase("http://127.0.0.1:8789");</script><script src="../object-maps/tpu-photo-api.js"></script><script src="../object-maps/review-reasons.js?v=20261202-adaptive"></script>
   <script>
   (() => {
@@ -677,6 +680,7 @@
 
     el('viewerClose').onclick = () => el('photoViewer').close();
     el('photoViewer').onclose = () => {
+      if (el('photoViewer').open) return;
       state.photoViews = state.photoViews.filter(view => view.box !== el('photoStage'));
       el('photoStage').replaceChildren(); el('viewerTools').replaceChildren();
     };
@@ -795,7 +799,8 @@
       el('acceptObject').hidden = !pendingPhoto;
       el('acceptObject').textContent = ['odh-sidewalks', 'yard-paths', 'parks'].includes(state.mode) ? 'Принять кадр' : 'Принять объект';
       el('acceptObject').onclick = pendingPhoto ? () => reviewPhotos([{ id: row.photo_id, point_id: row.point_id }], 'accepted', '') : null;
-      el('nextObject').hidden = state.tab !== 'pending' || pendingPhoto;
+      el('nextObject').hidden = state.tab !== 'pending';
+      el('nextObject').textContent = pendingPhoto ? 'Пропустить без решения →' : 'Следующая точка →';
       lockReview(state.busy);
     }
 
@@ -854,6 +859,7 @@
         const form = make('form', 'reject-form'); form.hidden = true;
         const comment = make('textarea'); comment.placeholder = 'Что не так и что исправить — комментарий увидит исполнитель'; comment.maxLength = 2000; comment.required = true;
         const send = make('button', 'danger', 'Отправить на доработку'); send.type = 'submit';
+        comment.setAttribute('aria-label', 'Причина возврата на доработку');
         const cancel = make('button', 'secondary', 'Отмена'); cancel.type = 'button';
         const formActions = make('div', 'actions'); formActions.append(send, cancel);
         form.append(comment, formActions);
@@ -903,7 +909,14 @@
       } finally { lockReview(false); }
     }
 
-    async function nextPoint() {
+    async function nextPoint(skipCurrent = false) {
+      if (skipCurrent && state.queue) {
+        const pending = state.queue.pending.filter(matchesFilters);
+        const index = pending.findIndex(row => row.point_id === state.objectId);
+        const next = pending[(index + 1) % pending.length];
+        if (!next || next.point_id === state.objectId) { setStatus('objectStatus', 'Других точек на проверке по этим фильтрам нет. Решение не изменено.'); return; }
+        await openPoint(next, 'pending'); return;
+      }
       const revision = state.revision;
       if (!state.queue) await refreshQueue();
       let next = state.queue.pending.find(matchesFilters);
@@ -969,7 +982,7 @@
     el('nextObject').onclick = async () => {
       if (state.busy) return;
       lockReview(true);
-      try { await nextPoint(); }
+      try { await nextPoint(currentRow(state.objectId)?.kind === 'pending'); }
       catch (error) { setStatus('objectStatus', 'Не удалось загрузить следующую точку: ' + error.message, true); }
       finally { lockReview(false); }
     };
@@ -1235,6 +1248,26 @@
         setTab(tab.dataset.tab);
         filterList();
       };
+    });
+    const hotkeyPhoto = () => state.photoViews.find(view => view.box === el('photoStage'))
+      || state.photoViews.find(view => el('slotGrid').contains(view.box));
+    const pendingHotkeyCard = () => currentRow(state.objectId)?.kind === 'pending'
+      && !el('acceptObject').hidden;
+    window.ReviewHotkeys.attach({
+      hint: el('reviewHotkeys'), active: () => !el('objectView').hidden && api.user()?.role === 'prefecture_admin',
+      busy: () => state.busy, viewer: () => el('photoViewer'),
+      accept: () => { if(pendingHotkeyCard())el('acceptObject').click(); },
+      reject: () => {
+        if(!pendingHotkeyCard())return;
+        const form=el('slotGrid').querySelector('.reject-form'),comment=form?.querySelector('textarea');
+        if(!form||!comment)return;
+        if(!form.hidden&&comment.value.trim())form.requestSubmit();
+        else{el('slotGrid').querySelector('.actions .danger')?.click();comment.focus();}
+      },
+      rotate: () => { const view=hotkeyPhoto();if(view)rotatePhoto(view.id,90); },
+      zoom: () => { if(el('photoViewer').open)el('photoViewer').close();else el('slotGrid').querySelector('a.photo:not(.placeholder)')?.click(); },
+      skip: () => { if(state.tab==='pending')el('nextObject').click(); },
+      onError: error => setStatus('objectStatus',error.message,true),
     });
     showSession();
   })();

@@ -1,0 +1,6 @@
+.review-hotkeys{display:flex;flex-wrap:wrap;gap:7px 16px;padding:10px 12px;margin:12px 0;border:1px solid #d5e5dd;border-radius:8px;background:#f3f8f5;color:#36564b;font-size:12px}
+.review-hotkeys span{white-space:nowrap}.review-hotkeys kbd{font:600 12px system-ui,sans-serif;border:1px solid #b9cec2;border-bottom-width:2px;border-radius:4px;padding:1px 5px;background:white;color:#183d31}.review-hotkeys small{flex-basis:100%;font-size:11px}
+@media(max-width:600px){.review-hotkeys{gap:6px 12px}}
+
+img[data-review-selected]{outline:3px solid #08795e;outline-offset:2px}
+#reviewPhotoViewer{border:0;border-radius:12px;max-width:95vw;max-height:95vh;padding:14px}#reviewPhotoViewer::backdrop{background:#000a}#reviewFullPhoto{display:block;max-width:85vw;max-height:80vh;object-fit:contain;margin:12px auto 0}

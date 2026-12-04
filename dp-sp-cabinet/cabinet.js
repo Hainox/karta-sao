@@ -16,7 +16,7 @@ let linkedSite=/^[0-9a-f-]{36}$/i.test(incoming.get('site')||'')?incoming.get('s
 let queue=review?(incoming.get('queue')==='accepted'?'accepted':'review'):'work',rows=[],current=null,types=[],busy=false,listSeq=0,detailSeq=0,urls=[];
 const kind=k=>k==='dp'?'Детская площадка':'Спортивная площадка';
 let listScroll=0, queueScroll=0, photoTrigger=null, navigationSeq=0;
-let siteMap, activeCamera, mapRun=0;
+let siteMap, activeCamera, mapRun=0, reviewPhoto=null;
 let assignedDistrict='';
 const mobileViewport=matchMedia('(max-width: 760px)');
 const mobile=()=>mobileViewport.matches;
@@ -175,7 +175,7 @@ function sitePhotoMap(panel,site,frames,seq){
  }};
 }
 async function photo(path,img,seq,onLoad){
- try{const b=await (await req(path)).blob();if(seq!==detailSeq||!img.isConnected)return;const url=URL.createObjectURL(b);urls.push(url);img.src=url;img.onclick=()=>{photoTrigger=img;$('largePhoto').src=url;$('viewer').showModal();};img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-label','Открыть фото полностью');img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click();}};onLoad?.(b);}
+ try{const b=await (await req(path)).blob();if(seq!==detailSeq||!img.isConnected)return;const url=URL.createObjectURL(b);urls.push(url);img.src=url;img.onclick=()=>{photoTrigger=img;if(review)selectReviewPhoto(img);$('largePhoto').src=url;$('viewer').showModal();if(review)window.ReviewHotkeys.fitImage($('largePhoto'),Number(img.dataset.reviewAngle)||0);};if(review){img.addEventListener('focus',()=>selectReviewPhoto(img));img.addEventListener('pointerdown',()=>selectReviewPhoto(img));}img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-label','Открыть фото полностью');img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click();}};onLoad?.(b);}
  catch(e){if(seq===detailSeq&&img.isConnected){img.replaceWith(make('div','Не удалось загрузить фото: '+e.message,'empty'));}}
 }
 function closeCamera(){
@@ -512,11 +512,46 @@ function renderDetail(d,w,seq){
   const block=make('div',null,'buttons submit-actions');block.append(finish);detail.append(block,make('p','Для завершения нужен новый общий снимок и фото каждого внесённого МАФ.','sub'));
  }else if(review&&w.workflow?.state==='submitted'){
   section(detail,'Решение по объекту');const comment=make('textarea',null,'review-text');comment.placeholder='Причина возврата (обязательно для доработки)';comment.maxLength=2000;comment.setAttribute('aria-label','Причина возврата на доработку');
-  const block=make('div',null,'buttons');block.append(btn('Принять объект',()=>mutate(()=>post(flow+'/sites/'+id+'/decision',{decision:'accepted',comment:comment.value}),'Объект принят'),'btn primary'),
+  const block=make('div',null,'buttons');block.dataset.reviewDecisions='true';block.append(btn('Принять объект',()=>mutate(()=>post(flow+'/sites/'+id+'/decision',{decision:'accepted',comment:comment.value}),'Объект принят'),'btn primary'),
   btn('Вернуть на доработку',()=>{if(!comment.value.trim()){message('Укажите причину возврата.');comment.focus();return;}mutate(()=>post(flow+'/sites/'+id+'/decision',{decision:'rework',comment:comment.value}),'Объект возвращён в рабочий список');},'btn danger'));detail.append(comment,block);
  }else if(review&&w.workflow?.state==='accepted'){detail.append(make('p','Объект принят.','checked-note'));}
+ if(review){
+  const next=btn(w.workflow?.state==='submitted'?'Пропустить без решения →':'Следующая площадка →',skipReviewSite,'btn');next.dataset.reviewSkip='true';detail.append(next);
+ }
  syncDisabled();
  return map;
+}
+function selectReviewPhoto(image){
+ if(!review)return;
+ $('detail').querySelectorAll('[data-review-selected]').forEach(img=>img.removeAttribute('data-review-selected'));
+ reviewPhoto=image;image.dataset.reviewSelected='true';
+}
+function currentReviewPhoto(){
+ return reviewPhoto?.isConnected?reviewPhoto:$('detail').querySelector('.site-image,.maf-photo:not(.placeholder)');
+}
+async function skipReviewSite(){
+ if(busy)return;
+ const index=rows.findIndex(row=>row.point_id===current?.point_id),next=rows[(index+1)%rows.length];
+ if(!next||next.point_id===current?.point_id){message('Других площадок по этим фильтрам нет. Решение не изменено.');return;}
+ busy=true;syncDisabled();
+ try{await openSite(next.point_id,true);}catch(error){message(error.message);}finally{busy=false;syncDisabled();}
+}
+if(review){
+ const decision=which=>{
+  const controls=$('detail').querySelector('[data-review-decisions]');
+  const image=currentReviewPhoto();
+  if(!controls)return;
+  if(!image?.complete||!image.naturalWidth){message('Дождитесь загрузки фотографии.');return;}
+  controls.querySelectorAll('button')[which]?.click();
+ };
+ window.ReviewHotkeys.attach({
+  hint:$('reviewHotkeys'),active:()=>!$('main').hidden&&Boolean(current)&&(!mobile()||document.body.classList.contains('card-open')),
+  busy:()=>busy,viewer:()=>$('viewer'),accept:()=>decision(0),reject:()=>decision(1),skip:skipReviewSite,
+  zoom:()=>{if($('viewer').open)$('viewer').close();else currentReviewPhoto()?.click();},
+  rotate:()=>{const original=currentReviewPhoto(),image=$('viewer').open?$('largePhoto'):original;if(!image)return;const angle=(Number(image.dataset.reviewAngle)||0)+90;window.ReviewHotkeys.fitImage(image,angle);if(original&&original!==image)window.ReviewHotkeys.fitImage(original,angle);},
+  onError:error=>message(error.message),
+ });
+ $('largePhoto').addEventListener('load',()=>window.ReviewHotkeys.fitImage($('largePhoto')));
 }
 $('loginForm').onsubmit=async e=>{e.preventDefault();try{const res=await fetch(API+'/auth/login',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:$('email').value,email:$('email').value,password:$('password').value})});const d=await res.json();if(!res.ok||!d.token)throw Error(d.error||d.message||'Не удалось войти');token=d.token;localStorage.setItem('saoPhotoToken',token);appView(d.user||{});await dictionaries();await resetQueue();}catch(e){loginView(e.message);}};
 $('logout').onclick=async()=>{try{await req('/auth/logout',{method:'POST'});}catch{}token='';localStorage.removeItem('saoPhotoToken');localStorage.removeItem('sao-photo-token');clearDetail();loginView();};
@@ -537,7 +572,7 @@ if(completionButton){
   }catch(e){message('Не удалось открыть сводку. '+e.message);}
  };
 }
-$('closeViewer').onclick=()=>$('viewer').close();$('viewer').onclose=()=>{$('largePhoto').removeAttribute('src');if(photoTrigger?.isConnected)photoTrigger.focus();};
+$('closeViewer').onclick=()=>$('viewer').close();$('viewer').onclose=()=>{if($('viewer').open)return;$('largePhoto').removeAttribute('src');if(photoTrigger?.isConnected&&(document.activeElement===document.body||$('viewer').contains(document.activeElement)))photoTrigger.focus();};
 if(!review){
  $('cameraCancel').onclick=closeCamera;
  $('cameraSnap').onclick=captureFrame;
