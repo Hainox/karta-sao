@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('кабинет приёмки фильтрует очередь и требует причину возврата', async ({ page }) => {
+for(const keys of [['t','u'],['KeyD','KeyA']])test('кабинет приёмки фильтрует очередь и требует причину возврата '+keys.join('/'), async ({ page }) => {
   let reviewBody;
   const firstId = '00000000-0000-4000-8000-000000000001';
   const secondId = '00000000-0000-4000-8000-000000000002';
@@ -33,15 +33,15 @@ test('кабинет приёмки фильтрует очередь и тре�
   await expect(page.getByText('Принятое фото автоматически станет эталонным.')).toBeVisible();
   await expect(page.getByText('Комментарий района')).toBeVisible();
   await expect(page.getByText('Снято после уборки территории')).toBeVisible();
-  await page.keyboard.press('t');
+  await page.keyboard.press(keys[0]);
   await expect.poll(() => reviewBody).toMatchObject({ status: 'confirmed', reason: '' });
   expect(reviewSessionHeader).toBeTruthy();
   await expect(page.getByRole('heading', { name: 'Остановка Следующая' })).toBeVisible();
-  await page.keyboard.press('u');
+  await page.keyboard.press(keys[1]);
   await expect(page.getByText('Укажите причину возврата на доработку.')).toBeVisible();
   await page.getByLabel('Комментарий к возврату').fill('Не видно маркировку');
   await page.getByRole('heading', { name: 'Остановка Следующая' }).click();
-  await page.keyboard.press('u');
+  await page.keyboard.press(keys[1]);
   await expect.poll(() => reviewBody).toMatchObject({ status: 'rejected', reason: 'Не видно маркировку' });
   await expect(page.getByText('Поток заданий на проверку завершён.')).toBeVisible();
 });
