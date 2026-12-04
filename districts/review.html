@@ -278,7 +278,7 @@
     <div id="viewerTools"></div>
   </dialog>
   <script src="../object-maps/review-hotkeys.js?v=20261204"></script>
-  <script src="../odh-map/api-config.js"></script><script>if (["127.0.0.1", "localhost"].includes(location.hostname)) ODHApi.setBase("http://127.0.0.1:8789");</script><script src="../object-maps/tpu-photo-api.js"></script><script src="../object-maps/review-reasons.js?v=20261202-adaptive"></script>
+  <script src="../odh-map/api-config.js"></script><script>if (["127.0.0.1", "localhost"].includes(location.hostname)) ODHApi.setBase("http://127.0.0.1:8789");</script><script src="../object-maps/tpu-photo-api.js"></script><script src="../object-maps/review-reasons.js?v=20261204-rework-keys"></script>
   <script>
   (() => {
     'use strict';
@@ -864,9 +864,9 @@
         const cancel = make('button', 'secondary', 'Отмена'); cancel.type = 'button';
         const formActions = make('div', 'actions'); formActions.append(send, cancel);
         form.append(comment, formActions);
-        window.ReviewReasons?.attach(comment, { scope: state.mode, load: scope => api.request('/review/reasons?scope='+encodeURIComponent(scope)).then(r=>r.json()).then(d=>d.reasons) });
-        reject.onclick = () => { form.hidden = false; actions.hidden = true; comment.focus(); };
-        cancel.onclick = () => { form.hidden = true; actions.hidden = false; };
+        window.ReviewReasons?.attach(comment, { scope: state.mode, load: scope => api.request('/review/reasons?scope='+encodeURIComponent(scope)).then(r=>r.json()).then(d=>d.reasons), enabled: () => !state.busy && !form.hidden, onSubmit: () => form.requestSubmit(), onCancel: () => { cancel.click(); const title = el('objectTitle'); title.tabIndex = -1; title.focus(); } });
+        reject.onclick = () => { form.hidden = false; actions.hidden = true; if (window.ReviewReasons) window.ReviewReasons.focus(comment); else comment.focus(); };
+        cancel.onclick = () => { form.hidden = true; actions.hidden = false; reject.focus(); };
         form.onsubmit = (event) => { event.preventDefault(); const text = comment.value.trim(); if (text) decide({ id: row.photo_id, point_id: row.point_id }, 'rejected', text); };
         body.append(actions, form);
       } else if (kind === 'rework') {
@@ -1263,7 +1263,7 @@
         const form=el('slotGrid').querySelector('.reject-form'),comment=form?.querySelector('textarea');
         if(!form||!comment)return;
         if(!form.hidden&&comment.value.trim())form.requestSubmit();
-        else{el('slotGrid').querySelector('.actions .danger')?.click();comment.focus();}
+        else{el('slotGrid').querySelector('.actions .danger')?.click();if(window.ReviewReasons)window.ReviewReasons.focus(comment);else comment.focus();}
       },
       rotate: () => { const view=hotkeyPhoto();if(view)rotatePhoto(view.id,90); },
       zoom: () => { if(el('photoViewer').open)el('photoViewer').close();else el('slotGrid').querySelector('a.photo:not(.placeholder)')?.click(); },

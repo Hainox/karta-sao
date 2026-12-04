@@ -126,7 +126,7 @@
     <div id="photoStage" class="photo-stage"></div>
     <div id="viewerTools"></div>
   </dialog>
-  <script src="../odh-map/api-config.js"></script><script>if (["127.0.0.1", "localhost"].includes(location.hostname)) ODHApi.setBase("http://127.0.0.1:8789");</script><script src="tpu-photo-api.js"></script><script src="review-reasons.js?v=20261202-adaptive"></script>
+  <script src="../odh-map/api-config.js"></script><script>if (["127.0.0.1", "localhost"].includes(location.hostname)) ODHApi.setBase("http://127.0.0.1:8789");</script><script src="tpu-photo-api.js"></script><script src="review-reasons.js?v=20261204-rework-keys"></script>
   <script>
   (() => {
     'use strict';
@@ -365,9 +365,9 @@
         const cancel = make('button', 'secondary', 'Отмена'); cancel.type = 'button';
         const formActions = make('div', 'actions'); formActions.append(send, cancel);
         form.append(comment, formActions);
-        window.ReviewReasons?.attach(comment, { scope: kindOf(state.object), load: scope => api.request('/review/reasons?scope='+encodeURIComponent(scope)).then(r=>r.json()).then(d=>d.reasons) });
-        reject.onclick = () => { form.hidden = false; actions.hidden = true; comment.focus(); };
-        cancel.onclick = () => { form.hidden = true; actions.hidden = false; };
+        window.ReviewReasons?.attach(comment, { scope: kindOf(state.object), load: scope => api.request('/review/reasons?scope='+encodeURIComponent(scope)).then(r=>r.json()).then(d=>d.reasons), enabled: () => !state.busy && !form.hidden, onSubmit: () => form.requestSubmit(), onCancel: () => { cancel.click(); const title = el('objectTitle'); title.tabIndex = -1; title.focus(); } });
+        reject.onclick = () => { form.hidden = false; actions.hidden = true; if (window.ReviewReasons) window.ReviewReasons.focus(comment); else comment.focus(); };
+        cancel.onclick = () => { form.hidden = true; actions.hidden = false; reject.focus(); };
         form.onsubmit = (event) => { event.preventDefault(); const text = comment.value.trim(); if (text) decide(slot.photo, 'rejected', text); };
         body.append(actions, form);
       } else if (slot.rejected) {
