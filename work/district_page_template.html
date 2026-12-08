@@ -157,7 +157,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 .card .sw-tools input{width:64px;min-height:30px;padding:2px 6px;border:1px solid #8a979c;border-radius:8px;font:inherit}
 @media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#map{height:calc(100vh - 300px);min-height:420px}}
 </style>
-<script src="map-fallback.js?v=20261208-3"></script>
+<script src="map-fallback.js?v=20261208-4"></script>
 <script>window.ymaps3Ready = window.loadSaoDistrictMap('https://api-maps.yandex.ru/v3/?apikey=6b197a0e-9109-4624-9520-954a47c26dda&lang=ru_RU');</script>
 <link rel="stylesheet" href="../atlas-brand.css?v=20261021">
 <link rel="stylesheet" href="../atlas-hud.css?v=20261029b">
@@ -400,7 +400,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
   function draw(key) {
     const entry = state.layers[key];
     if (!entry || entry.drawn || !state.map) return;
-    const { YMapFeature } = window.saoMapApi;
+    const { YMapFeature } = (window.saoMapApi || window.ymaps3);
     const cfg = entry.config;
     const opacity = cfg.key === 'yards' ? 0.32 : 0.5;
     entry.features.forEach((feature, index) => {
@@ -412,7 +412,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
         marker.setAttribute('aria-label', marker.title + ': ' + (feature.properties?.parent_object_name || ''));
         Object.assign(marker.style, { width: '16px', height: '16px', borderRadius: '50%', border: '2px solid white', background: cfg.color, boxShadow: '0 1px 5px #0009', cursor: 'pointer', transform: 'translate(-50%, -50%)', padding: '0' });
         marker.addEventListener('click', (event) => { event.stopPropagation(); showCard(item); });
-        const child = new window.saoMapApi.YMapMarker({ coordinates: feature.geometry.coordinates }, marker);
+        const child = new (window.saoMapApi || window.ymaps3).YMapMarker({ coordinates: feature.geometry.coordinates }, marker);
         feature._ymapFeature = child;
         state.map.addChild(child);
         return;
@@ -690,7 +690,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
   }
 
   function renderShootMarkers() {
-    const { YMapMarker } = window.saoMapApi;
+    const { YMapMarker } = (window.saoMapApi || window.ymaps3);
     $('shootLayerCount').textContent = layerPointCount().toLocaleString('ru-RU');
     if (!state.map) return;
     state.points.forEach((point) => {
@@ -1175,7 +1175,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
   function renderPreview() {
     if (!state.map || !state.picking) return;
     clearPreview();
-    const { YMapMarker } = window.saoMapApi;
+    const { YMapMarker } = (window.saoMapApi || window.ymaps3);
     state.previewElement = pointMarkerElement({ heading: state.picking.heading }, true);
     state.previewMarker = new YMapMarker({ coordinates: [state.picking.lng, state.picking.lat] }, state.previewElement);
     state.map.addChild(state.previewMarker);

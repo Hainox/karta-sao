@@ -31,6 +31,7 @@ for (const mode of ['local','auto','carto','style-down','tiles-down']) {
       expect(tiles.every(k=>k==='fixture')).toBeTruthy();
     }
     await expect.poll(() => page.evaluate(() => window.saoMapBasemap)).toBe(mode === 'carto' ? 'carto' : 'local');
+    await expect.poll(() => page.evaluate(() => window.saoMapStyle)).toBe(mode === 'carto' ? 'voyager' : 'local');
     expect(errors).toEqual([]);
   });
 }

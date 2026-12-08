@@ -94,10 +94,17 @@
         this.impl.on('style.load', () => { this.setup(); this.emitUpdate(); });
         this.impl.once('load', () => { if (carto) void this.activateCarto(); });
         this.impl.on('move', () => this.emitUpdate());
+        this.impl.on('idle', () => this.checkCartoContent());
         this.impl.on('click', e => this.click(e));
         this.impl.on('mousemove', e => this.emit('onMouseMove', null, { coordinates: e.lngLat.toArray() }));
         this.impl.on('error', e => {
-          if (this.cartoActive && this.cartoSources?.has(e.sourceId)) {
+          if (!this.cartoActive) return;
+          if (this.cartoSources?.has(e.sourceId)) {
+            this.cartoFailures = (this.cartoFailures || 0) + 1;
+            if (this.cartoFailures >= 3) this.useLocal();
+          } else if (!this.cartoReady && this.cartoVariant === 'light') {
+            this.retryVoyager();
+          } else if (/(glyph|sprite|tile|pbf)/i.test(e.error?.message || '')) {
             this.cartoFailures = (this.cartoFailures || 0) + 1;
             if (this.cartoFailures >= 3) this.useLocal();
           }
@@ -126,23 +133,77 @@
             }
           }
           this.cartoSources = new Set(sourceIds);
-          this.cartoActive = true; this.cartoFailures = 0;
-          this.impl.once('style.load', () => {
-            if (!this.cartoActive) return;
-            clearTimeout(this.cartoTimer);
-            this.status.textContent = 'CARTO Voyager / MapLibre';
-            window.saoMapBasemap = 'carto';
-          });
-          this.cartoTimer = setTimeout(() => this.useLocal(), 9000);
-          this.impl.setStyle(style, { diff: false });
+          this.cartoOriginal = style;
+          const variant = new URLSearchParams(location.search).get('basemap');
+          if (variant !== 'voyager' && window.saoLightStyle) {
+            try {
+              this.startCartoStyle(window.saoLightStyle.apply(style), 'light');
+              return;
+            } catch (_) { this.clearCartoAttempt(); }
+          }
+          this.startCartoStyle(style, 'voyager');
         } catch (_) { this.useLocal(); }
       }
-      useLocal() {
+      checkCartoContent() {
+        // A 200 response can still be an empty authorization placeholder.
+        // Check only around the original district viewport, not over arbitrary empty regions.
+        if (!this.cartoActive || !this.cartoReady || !this.cartoSources?.has('protomaps') ||
+            !this.impl.getSource('protomaps') || !this.impl.areTilesLoaded() || this.impl.getZoom() < 11) return;
+        const origin = this.props.location?.center;
+        const center = this.impl.getCenter();
+        const bounds = this.districtBounds;
+        const inDistrict = bounds
+          ? center.lng >= bounds[0][0] && center.lng <= bounds[1][0] &&
+            center.lat >= bounds[0][1] && center.lat <= bounds[1][1]
+          : origin && Math.abs(center.lng - origin[0]) <= 0.1 && Math.abs(center.lat - origin[1]) <= 0.05;
+        if (!inDistrict) return;
+        if (['roads', 'buildings', 'landuse', 'water', 'places'].some(sourceLayer =>
+          this.impl.querySourceFeatures('protomaps', { sourceLayer }).length > 0)) return;
+        this.useLocal();
+      }
+      clearCartoAttempt() {
         clearTimeout(this.cartoTimer);
+        if (this.cartoStyleReady) this.impl.off('style.load', this.cartoStyleReady);
+        this.cartoStyleReady = null;
+      }
+      startCartoStyle(style, variant) {
+        this.clearCartoAttempt();
+        this.cartoActive = true; this.cartoFailures = 0;
+        this.cartoVariant = variant; this.cartoReady = false;
+        this.cartoStyleReady = () => {
+          if (!this.cartoActive) return;
+          this.cartoReady = true;
+          this.clearCartoAttempt();
+          this.status.textContent = variant === 'light' ? 'SAO Maps Light / CARTO' : 'CARTO Voyager / MapLibre';
+          window.saoMapBasemap = 'carto';
+          window.saoMapStyle = variant;
+        };
+        this.impl.once('style.load', this.cartoStyleReady);
+        this.cartoTimer = setTimeout(() => {
+          if (variant === 'light') this.retryVoyager();
+          else this.useLocal();
+        }, 9000);
+        this.impl.setStyle(style, { diff: false });
+      }
+      retryVoyager() {
+        if (!this.cartoActive || this.cartoVariant !== 'light') return;
+        this.clearCartoAttempt();
+        // MapLibre can emit validation errors synchronously inside setStyle.
+        this.cartoVariant = 'retry';
+        queueMicrotask(() => {
+          if (!this.cartoActive || this.cartoVariant !== 'retry') return;
+          try { this.startCartoStyle(this.cartoOriginal, 'voyager'); }
+          catch (_) { this.useLocal(); }
+        });
+      }
+      useLocal() {
+        this.clearCartoAttempt();
         const wasActive = this.cartoActive;
         this.cartoActive = false;
+        this.cartoReady = false;
         this.status.textContent = 'MapLibre / SAO';
         window.saoMapBasemap = 'local';
+        window.saoMapStyle = 'local';
         if (wasActive) this.impl.setStyle(localStyle(), { diff: false });
       }
       get zoom() { return this.impl.getZoom() + 1; }
@@ -212,7 +273,10 @@
       }
       update(props) {
         const l = props.location ?? {}, duration = props.duration ?? l.duration ?? 0;
-        if (l.bounds) this.impl.fitBounds(l.bounds, { padding: 28, duration, maxZoom: 20 });
+        if (l.bounds) {
+          this.districtBounds ||= l.bounds;
+          this.impl.fitBounds(l.bounds, { padding: 28, duration, maxZoom: 20 });
+        }
         else if (l.center || Number.isFinite(l.zoom)) this.impl.easeTo({ ...(l.center ? { center: l.center } : {}), ...(Number.isFinite(l.zoom) ? { zoom: l.zoom - 1 } : {}), duration });
         if (props.behaviors) {
           this.impl.dragPan[props.behaviors.includes('drag') ? 'enable' : 'disable']();
@@ -237,11 +301,16 @@
     css(new URL('vendor/maplibre/maplibre-gl.css', base));
     await script(new URL('vendor/maplibre/maplibre-gl.js', base));
     const carto = await cartoConfig();
+    if (carto) {
+      try { await script(new URL('basemap/sao-light-style.js?v=20261208-1', base), 3500); }
+      catch (_) { /* Voyager remains available if the optional style module is missing. */ }
+    }
     const api = compat(window.maplibregl, carto);
     // Keep the existing district layer modules on the same compatibility API.
     window.saoMapApi = api;
     window.saoMapProvider = 'maplibre';
     window.saoMapBasemap = 'local';
+    window.saoMapStyle = 'local';
     return api;
   };
 })();
