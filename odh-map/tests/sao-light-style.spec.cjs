@@ -41,3 +41,18 @@ test('SAO Maps Light rejects changed provider schema instead of partially applyi
   original.layers = original.layers.filter(l => l.id !== 'housenumber');
   expect(() => apply(original)).toThrow('Voyager schema changed');
 });
+
+test('SAO Maps Light adds neutral station names and high-zoom subway entrances only with a verified POI source', () => {
+  const original = fixture();
+  original.layers.splice(-1, 0, { id: 'poi_park', type: 'symbol', source: 'protomaps',
+    'source-layer': 'pois', layout: { 'text-font': ['Open Sans Regular'], 'text-field': ['get','name'] } });
+  const result = apply(original), additions = result.layers.filter(l => l.id.startsWith('sao-'));
+  expect(additions.map(l => l.id)).toEqual(['sao-station-dot','sao-station-label','sao-subway-entrance']);
+  expect(result.layers.filter(l => !l.id.startsWith('sao-')).map(l => l.id)).toEqual(original.layers.map(l => l.id));
+  expect(additions.every(l => l.source === 'protomaps' && l['source-layer'] === 'pois')).toBe(true);
+  expect(additions[1].layout['text-field']).toEqual(['coalesce',['get','name:ru'],['get','name'],'']);
+  expect(additions[1].layout['text-font']).toEqual(['Open Sans Regular']);
+  expect(additions[2].minzoom).toBe(17.5);
+  expect(additions[2].filter[1]).toEqual(['==',['get','kind'],'subway_entrance']);
+  expect(original.layers.some(l => l.id.startsWith('sao-'))).toBe(false);
+});

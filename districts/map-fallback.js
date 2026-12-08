@@ -302,7 +302,7 @@
     await script(new URL('vendor/maplibre/maplibre-gl.js', base));
     const carto = await cartoConfig();
     if (carto) {
-      try { await script(new URL('basemap/sao-light-style.js?v=20261208-1', base), 3500); }
+      try { await script(new URL('basemap/sao-light-style.js?v=20261208-2', base), 3500); }
       catch (_) { /* Voyager remains available if the optional style module is missing. */ }
     }
     const api = compat(window.maplibregl, carto);

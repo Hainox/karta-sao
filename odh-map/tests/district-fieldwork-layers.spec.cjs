@@ -4,12 +4,18 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
 const template = readFileSync(path.join(root, 'work/district_page_template.html'), 'utf8');
 test('Оцифровка ДТС сразу показывает единственную стрелку и фотослот каждой точки', async ({ page }) => {
-  await page.setContent('<div id="map"></div><div id="sidewalkShootLayer"></div><div id="card"></div>');
+  await page.setContent('<div id="map" style="position:relative;width:600px;height:200px"></div><div id="sidewalkShootLayer"></div><div id="card"></div>');
   await page.addStyleTag({ path: path.join(root, 'districts/point-popover.css') });
   await page.addScriptTag({ path: path.join(root, 'districts/sidewalk-shoot-layer.js') });
   await page.evaluate(() => {
     window.ymaps3 = { YMapMarker: class {
-      constructor(options, element) { this.element = element; }
+      constructor(options, element) {
+        this.element = element;
+        // Project test coordinates to distinct positions rather than stacking every marker at (0,0).
+        element.style.position = 'absolute';
+        element.style.left = (100 + Math.round((options.coordinates[0] - 37.51) * 10000)) + 'px';
+        element.style.top = '100px';
+      }
       update() {}
     } };
     const points = [0, 90].map((azimuth, index) => ({
@@ -32,6 +38,13 @@ test('Оцифровка ДТС сразу показывает единстве
     await expect(page.locator('#card .pin-actions[hidden]')).toBeHidden({ timeout: 1500 });
     await expect(page.locator('#map .shoot-arrow')).toHaveCount(2);
   }
+  // Deliberate overlap must offer an explicit choice without moving the real coordinates.
+  await page.locator('#map .shoot-marker').nth(1).evaluate((el) => { el.style.left = '100px'; });
+  await page.locator('#map .shoot-marker').first().dispatchEvent('click');
+  await expect(page.getByRole('dialog', { name: 'Выбор точки ДТС' })).toBeVisible();
+  await page.locator('[data-yard-path-choice="DTS-1"]').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Кадр frame-1' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Выбор точки ДТС' })).toHaveCount(0);
 });
 let script = template.slice(template.lastIndexOf('<script>') + 8, template.lastIndexOf('</script>'));
 script = script.slice(0, script.lastIndexOf('  createMap().catch')) +

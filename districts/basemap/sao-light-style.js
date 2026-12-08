@@ -4,7 +4,7 @@
     background: '#f5f3ed', building: '#dedbd5', buildingOutline: '#c4c0b9',
     road: '#ffffff', casing: '#d2cbbf', highway: '#ffdf91', highwayCasing: '#dfb66a',
     primary: '#ffe9b5', secondary: '#fff3d4', park: '#cce8b5', water: '#a6d5f5',
-    label: '#6e6a63', streetLabel: '#595650'
+    label: '#6e6a63', streetLabel: '#595650', transit: '#275b81'
   });
   const required = { background: 'background', landcover: 'fill', water: 'fill',
     building: 'fill', 'building-top': 'fill', road_minor_fill: 'line', road_mot_fill_noramp: 'line',
@@ -67,6 +67,30 @@
           layer.filter = ['all', layer.filter, ['!=', ['get', 'kind'], 'attraction']];
         }
       }
+    }
+    // The live Protomaps tile at Aeroport has kind=station and kind=subway_entrance.
+    // Station does not identify a transport mode, so use neutral station symbols.
+    const poi = style.layers.find(l => l.id === 'poi_park' && l.source === 'protomaps' &&
+      l['source-layer'] === 'pois' && Array.isArray(l.layout?.['text-font']));
+    if (poi) {
+      const namedStation = ['all', ['==', ['get', 'kind'], 'station'],
+        ['any', ['has', 'name:ru'], ['has', 'name']], ['==', ['geometry-type'], 'Point']];
+      const base = { source: poi.source, 'source-layer': poi['source-layer'] };
+      const additions = [
+        { ...base, id: 'sao-station-dot', type: 'circle', minzoom: 14, filter: namedStation,
+          paint: { 'circle-color': palette.transit, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 3, 17, 4.5],
+            'circle-stroke-width': 1.5, 'circle-stroke-color': '#ffffff' } },
+        { ...base, id: 'sao-station-label', type: 'symbol', minzoom: 14, filter: namedStation,
+          layout: { 'text-field': ['coalesce', ['get', 'name:ru'], ['get', 'name'], ''],
+            'text-font': [...poi.layout['text-font']], 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 11, 17, 14],
+            'text-anchor': 'bottom', 'text-offset': [0, -0.5], 'text-padding': 4 },
+          paint: { 'text-color': palette.transit, 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 } },
+        { ...base, id: 'sao-subway-entrance', type: 'circle', minzoom: 17.5,
+          filter: ['all', ['==', ['get', 'kind'], 'subway_entrance'], ['==', ['geometry-type'], 'Point']],
+          paint: { 'circle-color': palette.transit, 'circle-radius': 2.5, 'circle-stroke-width': 1, 'circle-stroke-color': '#ffffff' } }
+      ];
+      if (additions.some(l => ids.has(l.id))) throw new Error('Voyager transport layer collision');
+      style.layers.splice(style.layers.findIndex(l => l.id === 'housenumber'), 0, ...additions);
     }
     return style;
   }
