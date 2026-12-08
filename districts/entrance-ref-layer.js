@@ -33,7 +33,7 @@ window.initEntranceRefLayer = function ({ map, slug, escapeHtml, centerSelection
       ].filter(([, v]) => v != null && v !== '').map(([k, v]) => `<dt>${k}</dt><dd>${e(v)}</dd>`).join('');
       card.innerHTML = `<dl class="pin-facts">${facts}</dl><p class="pin-note">Ориентир для точек съёмки тротуаров: снимайте тротуар со стороны подъездов.</p>`;
     });
-    return new window.ymaps3.YMapMarker({ coordinates: feature.geometry.coordinates }, el);
+    return new (window.saoMapApi || window.ymaps3).YMapMarker({ coordinates: feature.geometry.coordinates }, el);
   }
 
   function show() {

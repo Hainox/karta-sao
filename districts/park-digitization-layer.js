@@ -129,7 +129,7 @@ window.initParkDigitizationLayer = function ({
   select.addEventListener('change', () => choosePark(select.value, true));
 
   function marker(point, park, isDraft) {
-    const { YMapMarker } = window.ymaps3;
+    const { YMapMarker } = (window.saoMapApi || window.ymaps3);
     const el = node(isDraft ? 'span' : 'button', '', 'shoot-marker sidewalk-shoot' + (isDraft ? ' preview' : ''));
     const dot = node('span', '', 'shoot-dot');
     dot.style.background = PHOTO_COLORS[point.slot.status] || COLOR;
@@ -166,7 +166,7 @@ window.initParkDigitizationLayer = function ({
       }
       if (park.needs_review) facts.append(node('div', 'Требуется сверка территории.'));
     } else facts.textContent = parks.length ? 'Выберите парк в списке или на карте.' : 'В реестре нет парков этого района.';
-    const { YMapFeature } = window.ymaps3;
+    const { YMapFeature } = (window.saoMapApi || window.ymaps3);
     for (const item of parks) {
       if (!item.geometry) continue;
       const chosen = item.id === parkId;

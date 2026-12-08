@@ -110,7 +110,7 @@
           button.dataset.coordinates = JSON.stringify(feature.geometry.coordinates);
           button.innerHTML = arrow;
           const entry = { feature, button, original: [...feature.geometry.coordinates], saved: [...feature.geometry.coordinates], version: 0, originalAzimuth: feature.properties.azimuth, savedAzimuth: feature.properties.azimuth };
-          entry.marker = new window.ymaps3.YMapMarker({ coordinates: [...entry.saved], zIndex: 2400, draggable: false, mapFollowsOnDrag: false,
+          entry.marker = new (window.saoMapApi || window.ymaps3).YMapMarker({ coordinates: [...entry.saved], zIndex: 2400, draggable: false, mapFollowsOnDrag: false,
             onDragMove: coordinates => { entry.feature.geometry.coordinates = [...coordinates]; button.dataset.coordinates = JSON.stringify(coordinates); },
             onDragEnd: coordinates => save(entry, coordinates) }, button);
           button.addEventListener('click', event => { event.stopPropagation(); if (!busy) openCard(entry); });
@@ -123,7 +123,7 @@
           for (const entry of entries) entry.button.firstChild.style.transform = 'rotate(' + entry.button.dataset.azimuth + 'deg) scale(' + scale + ')';
         };
         resize(map.zoom);
-        map.addChild(new window.ymaps3.YMapListener({ layer: 'any', onUpdate: ({ location }) => resize(location.zoom), onClick: (_object, event) => {
+        map.addChild(new (window.saoMapApi || window.ymaps3).YMapListener({ layer: 'any', onUpdate: ({ location }) => resize(location.zoom), onClick: (_object, event) => {
           if (!turning || !editing || busy || !event?.coordinates) return;
           const entry = turning;
           const [lng, lat] = entry.saved, [targetLng, targetLat] = event.coordinates;

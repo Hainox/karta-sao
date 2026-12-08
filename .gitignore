@@ -31,3 +31,6 @@ photo-service/assets/yard-path-points.json
 # Контуры и расчёт парковых территорий загружаются из рабочего каталога фотослужбы.
 /projects/park-digitization/work/input/
 /projects/park-digitization/work/generated/
+
+# Domain-restricted browser basemap configuration; deploy separately.
+/districts/basemap/carto.json
