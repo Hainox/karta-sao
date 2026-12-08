@@ -118,9 +118,13 @@ test('книга: сводка по районам, сводка по участ
   expect(book.airportNotes.join(' | ')).toContain('Без участка: 1');
 });
 
-test('кнопка выгрузки отдаёт книгу целиком', async ({ page }) => {
+test('кнопка выгрузки отдаёт книгу целиком даже при отказе Яндекс API', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.route('https://api-maps.yandex.ru/**', route => route.abort());
   await page.goto(rootURL);
-  await expect(page.locator('#status')).toContainText('Готово. Загружено объектов', { timeout: 120000 });
+  await expect(page.locator('#status')).toContainText('Карта не поднялась', { timeout: 60_000 });
+  await expect(page.locator('#status')).toContainText('Данные загружены', { timeout: 60_000 });
+  await expect(page.locator('#exportButton')).toBeEnabled();
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 120000 }),
     page.locator('#exportButton').click()

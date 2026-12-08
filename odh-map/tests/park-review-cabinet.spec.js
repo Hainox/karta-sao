@@ -121,6 +121,12 @@ test('парки: фильтр по объекту, прежние статус�
   await expect(records.first()).toContainText('По списку отсутствует в АСУ ОДС');
   await page.getByRole('tab', { name: 'Без фото', exact: true }).click();
   await page.getByRole('tab', { name: 'ДТС', exact: true }).click();
+  // Prefecture has archive/search access to all DTS photo states, including empty.
+  await expect(page.getByRole('tab', { name: 'Без фото', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Без фото', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#list .empty')).toBeVisible();
+  // ODH sidewalks do not support this status tab; switching must reset it.
+  await page.getByRole('tab', { name: 'Тротуары ОДХ', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'На проверке', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'Без фото', exact: true })).toBeHidden();
 });
