@@ -159,15 +159,8 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 .card .sw-tools input{width:64px;min-height:30px;padding:2px 6px;border:1px solid #8a979c;border-radius:8px;font:inherit}
 @media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#map{height:calc(100vh - 300px);min-height:420px}}
 </style>
-<script>
-window.ymaps3Ready = new Promise((resolve, reject) => {
-  const script = document.createElement('script');
-  script.src = 'https://api-maps.yandex.ru/v3/?apikey=6b197a0e-9109-4624-9520-954a47c26dda&lang=ru_RU';
-  script.onload = () => window.ymaps3 ? resolve(window.ymaps3) : reject(new Error('Объект ymaps3 не создан. Проверьте API-ключ и HTTP Referer.'));
-  script.onerror = () => reject(new Error('Не удалось загрузить Yandex Maps API.'));
-  document.head.appendChild(script);
-});
-</script>
+<script src="map-fallback.js?v=20261208-3"></script>
+<script>window.ymaps3Ready = window.loadSaoDistrictMap('https://api-maps.yandex.ru/v3/?apikey=6b197a0e-9109-4624-9520-954a47c26dda&lang=ru_RU');</script>
 <link rel="stylesheet" href="../atlas-brand.css?v=20261021">
 <link rel="stylesheet" href="../atlas-hud.css?v=20261029b">
 <link rel="stylesheet" href="point-popover.css?v=20261203-rework-comment">
@@ -234,13 +227,13 @@ window.ymaps3Ready = new Promise((resolve, reject) => {
 </div>
 <script src="../atlas-hud.js?v=20261028"></script>
 <script src="../atlas-summary.js?v=20261029b"></script>
-<script src="point-popover.js?v=20261125-parks"></script>
-<script src="point-editor.js?v=20261119-editor-dock"></script>
+<script src="point-popover.js?v=20261208-fallback3"></script>
+<script src="point-editor.js?v=20261208-fallback3"></script>
 <script src="point-stack.js?v=20261102"></script>
-<script src="playground-photo-layer.js?v=20261203-rework-comment"></script>
-<script src="park-digitization-layer.js?v=20261203-rework-comment"></script>
-<script src="sidewalk-shoot-layer.js?v=20261203-rework-comment"></script>
-<script src="entrance-ref-layer.js?v=20261028"></script>
+<script src="playground-photo-layer.js?v=20261208-fallback3"></script>
+<script src="park-digitization-layer.js?v=20261208-fallback3"></script>
+<script src="sidewalk-shoot-layer.js?v=20261208-fallback3"></script>
+<script src="entrance-ref-layer.js?v=20261208-fallback3"></script>
 <script>
 (() => {
   const SLUG = 'voykovskiy';
@@ -489,7 +482,7 @@ window.ymaps3Ready = new Promise((resolve, reject) => {
   function draw(key) {
     const entry = state.layers[key];
     if (!entry || entry.drawn || !state.map) return;
-    const { YMapFeature } = window.ymaps3;
+    const { YMapFeature } = window.saoMapApi;
     const cfg = entry.config;
     const opacity = cfg.key === 'yards' ? 0.32 : 0.5;
     entry.features.forEach((feature, index) => {
@@ -507,7 +500,7 @@ window.ymaps3Ready = new Promise((resolve, reject) => {
         const popular = isPathPoint && feature.properties?.popular;
         Object.assign(marker.style, { width: isPathPoint ? '13px' : '16px', height: isPathPoint ? '13px' : '16px', borderRadius: '50%', border: '2px solid white', background: markerColor, boxShadow: popular ? '0 0 0 2px #c2185b, 0 1px 5px #0009' : '0 1px 5px #0009', cursor: 'pointer', transform: 'translate(-50%, -50%)', padding: '0' });
         marker.addEventListener('click', (event) => { event.stopPropagation(); showCard(item); });
-        const child = new window.ymaps3.YMapMarker({ coordinates: feature.geometry.coordinates }, marker);
+        const child = new window.saoMapApi.YMapMarker({ coordinates: feature.geometry.coordinates }, marker);
         feature._ymapFeature = child;
         state.map.addChild(child);
         return;
@@ -826,7 +819,7 @@ window.ymaps3Ready = new Promise((resolve, reject) => {
   }
 
   function renderShootMarkers() {
-    const { YMapMarker } = window.ymaps3;
+    const { YMapMarker } = window.saoMapApi;
     $('shootLayerCount').textContent = layerPointCount().toLocaleString('ru-RU');
     if (!state.map) return;
     state.points.forEach((point) => {
@@ -1311,7 +1304,7 @@ window.ymaps3Ready = new Promise((resolve, reject) => {
   function renderPreview() {
     if (!state.map || !state.picking) return;
     clearPreview();
-    const { YMapMarker } = window.ymaps3;
+    const { YMapMarker } = window.saoMapApi;
     state.previewElement = pointMarkerElement({ heading: state.picking.heading }, true);
     state.previewMarker = new YMapMarker({ coordinates: [state.picking.lng, state.picking.lat] }, state.previewElement);
     state.map.addChild(state.previewMarker);

@@ -69,7 +69,7 @@ window.createPointPopover = function ({ map, card, mapElement }) {
     holder.className = 'pin-anchor';
     if (!sheet) holder.append(shell);
     // На телефоне якорь остаётся на карте, пока карточка стоит у края экрана.
-    marker = new window.ymaps3.YMapMarker({ coordinates: anchor, zIndex: 5000 }, holder);
+    marker = new (window.saoMapApi || window.ymaps3).YMapMarker({ coordinates: anchor, zIndex: 5000 }, holder);
     map.addChild(marker);
   }
 

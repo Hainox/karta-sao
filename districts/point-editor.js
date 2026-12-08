@@ -100,7 +100,7 @@ window.createPointEditor = function ({ map, popover, host = document.body }) {
 
   function addKnob() {
     removeKnob();
-    if (!target || target.heading == null || !window.ymaps3?.YMapMarker) return;
+    if (!target || target.heading == null || !(window.saoMapApi || window.ymaps3)?.YMapMarker) return;
     knobElement = document.createElement('button');
     knobElement.type = 'button';
     knobElement.className = 'rot-knob';
@@ -109,7 +109,7 @@ window.createPointEditor = function ({ map, popover, host = document.body }) {
     knobElement.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4v4h-4"/></svg>';
     knobElement.addEventListener('click', (event) => event.stopPropagation());
     let before = null;
-    knob = new window.ymaps3.YMapMarker({
+    knob = new (window.saoMapApi || window.ymaps3).YMapMarker({
       coordinates: knobCoordinates(target.coordinates, target.heading),
       draggable: true,
       mapFollowsOnDrag: false,

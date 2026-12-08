@@ -65,7 +65,7 @@ window.initSidewalkShootLayer = function ({ map, slug, district, apiRequest, esc
       openCard(point);
     });
     // Выбранную точку префектура тащит прямо мышью — ручки даёт districts/point-editor.js.
-    const marker = new window.ymaps3.YMapMarker({
+    const marker = new (window.saoMapApi || window.ymaps3).YMapMarker({
       coordinates: [point.lng, point.lat],
       draggable: Boolean(editor?.isSelected(key)) && canEdit(),
       ...(editor && canEdit() ? editor.dragHandlers(key) : {}),
@@ -662,7 +662,7 @@ function initSidewalkTestLayer({ container, map, card, district, apiRequest, cen
         event.stopPropagation();
         if (!editor?.takeSuppressedClick(key)) openPoint(point);
       });
-      const marker = new window.ymaps3.YMapMarker({ coordinates: point.coordinates, zIndex: 40,
+      const marker = new (window.saoMapApi || window.ymaps3).YMapMarker({ coordinates: point.coordinates, zIndex: 40,
         ...(editor && canEdit() ? editor.dragHandlers(key) : {}) }, element);
       map.addChild(marker);
       const view = { marker, element, point };
@@ -1270,7 +1270,7 @@ function initYardPathLayer({ container, map, card, district, apiRequest, centerS
       event.stopPropagation();
       if (!editor?.takeSuppressedClick(key)) choosePoint(point, event);
     });
-    const marker = new window.ymaps3.YMapMarker({ coordinates: point.coordinates, zIndex: 40,
+    const marker = new (window.saoMapApi || window.ymaps3).YMapMarker({ coordinates: point.coordinates, zIndex: 40,
       ...(editor && canEdit() ? editor.dragHandlers(key) : {}) }, element);
     map.addChild(marker);
     const view = { marker, element, point };
@@ -1459,7 +1459,7 @@ function initStairLayer({container,map,card,district,apiRequest,centerSelection,
     photo();
   }
   function stop(){request?.abort();request=null;if(active&&card.contains(active.content))popover.close();clear();for(const v of markers.values())map.removeChild(v.marker);markers.clear();points=[];list.hidden=true;rows.replaceChildren();}
-  async function load(){stop();label.classList.toggle('off',!check.checked);if(!check.checked||!allowed())return;const controller=new AbortController();request=controller;hint.textContent='Загружаем лестницы…';try{const r=await apiRequest(base+(pref()?'?district='+encodeURIComponent(district):'/district'),{signal:controller.signal});const data=await r.json();if(request!==controller||!allowed()||!check.checked)return;points=data.points;for(const p of points){const el=node('button','','shoot-marker stair-shoot');el.type='button';el.dataset.stairId=p.id;const dot=node('span','','shoot-dot');dot.style.cssText='left:-8px;top:-8px;width:16px;height:16px;border:2px solid white;box-shadow:0 0 0 1px #164c60';el.append(dot);el.onclick=e=>{e.stopPropagation();open(p);};const marker=new window.ymaps3.YMapMarker({coordinates:p.coordinates,zIndex:42},el);map.addChild(marker);markers.set(p.id,{marker,el,dot});paint(p);}count.textContent=points.length.toLocaleString('ru-RU');hint.textContent=points.length+' лестниц · '+points.length+' фотослотов. Выберите точку.';list.hidden=false;renderRows();if(link){const p=points.find(p=>p.id===link||p.sourceId===link);link=null;if(p)open(p);}}catch(e){if(request===controller){hint.textContent='Не удалось загрузить лестницы: '+e.message;check.checked=false;label.classList.add('off');}}finally{if(request===controller)request=null;}}
+  async function load(){stop();label.classList.toggle('off',!check.checked);if(!check.checked||!allowed())return;const controller=new AbortController();request=controller;hint.textContent='Загружаем лестницы…';try{const r=await apiRequest(base+(pref()?'?district='+encodeURIComponent(district):'/district'),{signal:controller.signal});const data=await r.json();if(request!==controller||!allowed()||!check.checked)return;points=data.points;for(const p of points){const el=node('button','','shoot-marker stair-shoot');el.type='button';el.dataset.stairId=p.id;const dot=node('span','','shoot-dot');dot.style.cssText='left:-8px;top:-8px;width:16px;height:16px;border:2px solid white;box-shadow:0 0 0 1px #164c60';el.append(dot);el.onclick=e=>{e.stopPropagation();open(p);};const marker=new (window.saoMapApi || window.ymaps3).YMapMarker({coordinates:p.coordinates,zIndex:42},el);map.addChild(marker);markers.set(p.id,{marker,el,dot});paint(p);}count.textContent=points.length.toLocaleString('ru-RU');hint.textContent=points.length+' лестниц · '+points.length+' фотослотов. Выберите точку.';list.hidden=false;renderRows();if(link){const p=points.find(p=>p.id===link||p.sourceId===link);link=null;if(p)open(p);}}catch(e){if(request===controller){hint.textContent='Не удалось загрузить лестницы: '+e.message;check.checked=false;label.classList.add('off');}}finally{if(request===controller)request=null;}}
   check.onchange=()=>void load();search.oninput=renderRows;
   return {setVisible(on){layer.hidden=!on||!allowed();if(layer.hidden){stop();check.checked=false;label.classList.add('off');count.textContent='—';}else if(link&&!check.checked){check.checked=true;void load();}}};
 }
