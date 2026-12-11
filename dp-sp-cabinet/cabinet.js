@@ -562,7 +562,7 @@ if(completionButton){
  let completionReport;
  completionButton.onclick=async()=>{
   try{
-   const { initCompletionReport }=await import('../dp-sp-review/completion-report.mjs?v=20261124');
+   const { initCompletionReport }=await import('../dp-sp-review/completion-report.mjs?v=20261211-maf-summary');
    if($('main').hidden||busy)return;
    completionReport??=initCompletionReport({
     dialog:$('completionReport'),
@@ -582,3 +582,4 @@ if(!review){
 }
 (async()=>{try{if(!token){loginView();return;}const d=await api('/auth/me');appView(d.user||{});await dictionaries();await resetQueue();}catch(e){loginView(e.message);}})();
 })();
+

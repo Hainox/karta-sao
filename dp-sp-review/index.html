@@ -12,15 +12,15 @@
 <dialog id="viewer"><button type="button" class="btn" id="closeViewer">Закрыть фото</button><img id="largePhoto" alt="Фотография полностью"></dialog>
 <dialog id="completionReport" aria-labelledby="completionTitle">
   <div class="completion-report-head">
-    <h2 id="completionTitle">Сводка по оцифровке ДП и СП</h2>
+    <h2 id="completionTitle">Сводка по оцифровке ДП, СП и МАФ</h2>
     <form method="dialog"><button class="btn" type="submit">Закрыть</button></form>
   </div>
-  <p class="sub">Закрыто — объект принят префектурой. Сводка охватывает все районы САО.</p>
+  <p class="sub">Закрыто — площадка принята префектурой. МАФ считаются в единицах по полю «Количество» и получают статус своей площадки. Учтены только внесённые МАФ; итоговое количество растёт по мере оцифровки. «Не хватает фото» — сумма недостающих снимков до количества МАФ в каждой записи. Сводка охватывает все районы САО.</p>
   <p id="completionStatus" role="status"></p>
   <div id="completionContent" hidden>
     <div class="completion-report-actions">
-      <label class="field">Вид площадки в сводке
-        <select id="completionKind"><option value="all">ДП и СП</option><option value="dp">Детские</option><option value="sp">Спортивные</option></select>
+      <label class="field">Раздел сводки
+        <select id="completionKind"><optgroup label="Площадки"><option value="all">ДП и СП</option><option value="dp">Детские</option><option value="sp">Спортивные</option></optgroup><optgroup label="МАФ и их отработка"><option value="maf-all">МАФ · ДП и СП</option><option value="maf-dp">МАФ · Детские</option><option value="maf-sp">МАФ · Спортивные</option></optgroup></select>
       </label>
       <button class="btn primary" id="downloadCompletionReport" type="button">Скачать Excel</button>
     </div>
@@ -32,4 +32,5 @@
 </dialog>
 <script src="../object-maps/review-hotkeys.js?v=20261204"></script>
 <script src="../object-maps/review-reasons.js?v=20261204-rework-keys"></script>
-<script src="../dp-sp-cabinet/cabinet.js?v=20261204-rework-keys"></script></body></html>
+<script src="../dp-sp-cabinet/cabinet.js?v=20261211-maf-summary"></script></body></html>
+

@@ -8,7 +8,7 @@ const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFracti
 const moscowDate = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', dateStyle: 'short', timeStyle: 'short' });
 const moscowDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' });
 
-function buildReport({ sites, generated_at }, districts) {
+export function buildReport({ sites, maf, generated_at }, districts) {
   const districtKey = name => name.toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
   const rows = new Map();
   const total = byKind();
@@ -37,6 +37,43 @@ function buildReport({ sites, generated_at }, districts) {
       return [label, all, accepted, submitted, rework, work, all ? accepted / all : null];
     }),
   }));
+  if (!Array.isArray(maf)) throw Error('В реестре отсутствуют данные МАФ.');
+  const sitesById = new Map(sites.map(site => [site.point_id, site]));
+  const mafCounts = () => ({ ...totals(), photos: 0, missing: 0 });
+  const mafByKind = () => ({ all: mafCounts(), dp: mafCounts(), sp: mafCounts() });
+  const mafRows = new Map(ordered.slice(1).map(row => [districtKey(row.name), { name: row.name, counts: mafByKind() }]));
+  const mafTotal = mafByKind();
+  for (const item of maf) {
+    const site = sitesById.get(item.point_id);
+    const quantity = Number(item.quantity);
+    const photoCount = Number(item.photo_count ?? item.photos?.length);
+    if (!site || !Number.isSafeInteger(quantity) || quantity < 1 ||
+        !Number.isSafeInteger(photoCount) || photoCount < 0) {
+      throw Error('В реестре МАФ есть некорректная площадка, количество или число фото.');
+    }
+    const counts = mafRows.get(districtKey(site.district?.trim() || 'Без района')).counts;
+    for (const group of ['all', site.kind]) {
+      for (const target of [counts[group], mafTotal[group]]) {
+        target[site.state] += quantity;
+        target.photos += photoCount;
+        target.missing += Math.max(0, quantity - photoCount);
+      }
+    }
+  }
+  const mafHeadings = ['Район', 'Учтено МАФ, ед.', 'Принято, ед.', 'На приёмке, ед.',
+    'На доработке, ед.', 'В работе, ед.', '% принято', 'Загружено фото', 'Не хватает фото'];
+  const mafOrdered = [{ name: 'Итого по САО', counts: mafTotal }, ...mafRows.values()];
+  for (const [group, name] of Object.entries(groups)) {
+    sheets.push({
+      key: 'maf-' + group, name: 'МАФ · ' + name, headings: mafHeadings,
+      widths: [26, 18, 18, 18, 18, 18, 16, 18, 18],
+      rows: mafOrdered.map(({ name: label, counts }) => {
+        const { accepted, submitted, rework, work, photos, missing } = counts[group];
+        const all = accepted + submitted + rework + work;
+        return [label, all, accepted, submitted, rework, work, all ? accepted / all : null, photos, missing];
+      }),
+    });
+  }
   const instant = new Date(generated_at);
   return { headings, sheets, asOf: `Данные на ${moscowDate.format(instant)} (МСК)`, day: moscowDay.format(instant) };
 }
@@ -63,9 +100,11 @@ export function initCompletionReport({ dialog, getDistricts, getSnapshot }) {
 
   function render() {
     const sheet = report.sheets.find(sheet => sheet.key === kind.value);
+    table.tHead.replaceChildren(cells(sheet.headings || headings, true));
     table.tBodies[0].replaceChildren(...sheet.rows.map(([name, ...counts]) => cells([
-      name, ...counts.slice(0, 5).map(value => integer.format(value)),
-      counts[5] == null ? '—' : percent.format(counts[5]),
+      name, ...counts.map((value, index) => index === 5
+        ? value == null ? '—' : percent.format(value)
+        : integer.format(value)),
     ])));
   }
 
@@ -108,7 +147,7 @@ export function initCompletionReport({ dialog, getDistricts, getSnapshot }) {
       const url = URL.createObjectURL(completionWorkbook(snapshot));
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Сводка_оцифровки_ДП_СП_САО_${snapshot.day}.xlsx`;
+      link.download = `Сводка_оцифровки_ДП_СП_МАФ_САО_${snapshot.day}.xlsx`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       status.textContent = snapshot.asOf;
@@ -126,3 +165,4 @@ export function initCompletionReport({ dialog, getDistricts, getSnapshot }) {
     load();
   };
 }
+
