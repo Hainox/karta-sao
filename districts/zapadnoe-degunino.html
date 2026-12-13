@@ -35,11 +35,18 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 .layer-row+.layer-row{margin-top:6px}
 .layer-row input{accent-color:var(--accent)}
 #metroDts{margin-top:6px}
+#metroDts select,#metroDts button{width:100%;margin-top:4px;white-space:normal;overflow-wrap:anywhere}
+#metroDts select{padding:8px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13.5px;background:#fff;color:inherit}
+#metroDts .metro-dts-subs{display:flex;flex-direction:column;gap:5px;margin:6px 0 0 14px;padding-left:10px;border-left:2px solid var(--line)}
+#metroDts .metro-dts-sub{margin-top:0;padding:6px 9px}
+#metroDts .metro-dts-sub .label{font-size:13px}
+#metroDts .metro-dts-filter{display:block;margin-top:8px;font-size:12px;font-weight:700;color:var(--muted)}
+#metroDts [data-card]{margin-top:10px;padding:12px;background:var(--accent-soft);border-radius:12px;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere}
+#metroDts [data-card] div{margin-top:5px}
+#metroDts .metro-dts-facts{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:4px 8px;margin:8px 0 6px;font-size:12.5px}
+#metroDts .metro-dts-facts dt{color:#315d59;font-weight:700}
+#metroDts .metro-dts-facts dd{margin:0;overflow-wrap:anywhere}
 #metroDts [hidden]{display:none}
-#metroDts select,#metroDts button{width:100%;margin-top:6px;white-space:normal;overflow-wrap:anywhere}
-#metroDts select{padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:inherit}
-#metroDts [data-card]{margin-top:10px;padding:12px;background:var(--accent-soft);border-radius:12px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
-#metroDts [data-card] div{margin-top:6px}
 #metroDts [aria-pressed=true]{background:#1557c0;color:white}
 .metro-dts-pin{display:inline-block;transform:translate(-50%,-100%);padding:4px 8px;white-space:nowrap;background:#1557c0;color:white;border:2px solid white;border-radius:12px;font:bold 13px sans-serif}
 .swatch{flex:0 0 16px;width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.18)}
@@ -189,12 +196,31 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       <div class="hud-body"><div id="layerControls"></div>
         <div id="metroDts" hidden>
           <label class="layer-row off"><input type="checkbox" data-key="metro_dts" disabled>
-            <span class="swatch" style="background:#c2185b"></span>
+            <span class="swatch" style="background:linear-gradient(135deg,#c2185b 50%,#00838f 50%)"></span>
             <span class="label">Наибольшая проходимость ДТС</span><span class="count">…</span>
           </label>
           <button type="button" class="hud-btn" hidden>Не удалось загрузить. Повторить</button>
           <div data-panel hidden>
-            <select aria-label="Станция метро"></select>
+            <div class="metro-dts-subs">
+              <label class="layer-row metro-dts-sub"><input type="checkbox" data-category="dts" checked>
+                <span class="swatch" style="background:#c2185b"></span>
+                <span class="label">Дворовые дорожки (ДТС)</span><span class="count" data-count="dts">0</span>
+              </label>
+              <label class="layer-row metro-dts-sub"><input type="checkbox" data-category="odh" checked>
+                <span class="swatch" style="background:#00838f"></span>
+                <span class="label">Тротуары ОДХ</span><span class="count" data-count="odh">0</span>
+              </label>
+            </div>
+            <label class="metro-dts-filter">Станция метро
+              <select data-station aria-label="Станция метро"></select>
+            </label>
+            <label class="metro-dts-filter">Направление
+              <select data-direction aria-label="Направление">
+                <option value="">Все направления</option>
+                <option value="to">К метро</option>
+                <option value="from">От метро</option>
+              </select>
+            </label>
             <div class="shoot-hint"><span data-note></span> Расчёт по данным <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>.</div>
             <div data-card hidden></div>
           </div>
@@ -255,7 +281,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 <script src="park-digitization-layer.js?v=20261208-fallback3"></script>
 <script src="sidewalk-shoot-layer.js?v=20261208-fallback3"></script>
 <script src="entrance-ref-layer.js?v=20261208-fallback3"></script>
-<script src="metro-dts.js?v=20261213"></script>
+<script src="metro-dts.js?v=20261213-odh"></script>
 <script>
 (() => {
   const SLUG = 'zapadnoe-degunino';
@@ -418,7 +444,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       exitOtherEditing: () => { if (state.shootMode) setShootMode(false); state.editor?.clear(); },
     });
     state.metroDts = window.initMetroDts?.({ map: state.map, slug: SLUG, district: DISTRICT,
-      paths: () => state.layers.paths?.features, renderLayerTotal });
+      paths: () => state.layers.paths?.features, sidewalks: () => state.layers.sidewalks?.features, renderLayerTotal });
     state.entranceLayer = window.initEntranceRefLayer({ map: state.map, slug: SLUG, escapeHtml, centerSelection, popover: state.popover });
     await loadPhotoPoints();
     renderShootMarkers();
@@ -604,7 +630,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 
   /** «включено N из M» в заголовке раздела слоёв. */
   function renderLayerTotal() {
-    const inputs = [...document.querySelectorAll('#layerControls input, #metroDts:not([hidden]) input')];
+    const inputs = [...document.querySelectorAll('#layerControls input, #metroDts:not([hidden]) input[data-key="metro_dts"]')];
     $('layerTotal').textContent = `включено ${inputs.filter((i) => i.checked).length} из ${inputs.length}`;
   }
 

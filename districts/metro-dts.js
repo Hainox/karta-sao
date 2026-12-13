@@ -1,20 +1,32 @@
 'use strict';
-// Геометрия связей с метро рассчитана заранее. Контуры и адреса — из открытого слоя «Тропинки».
-window.initMetroDts = function ({ map, slug, district, paths, renderLayerTotal }) {
+// Геометрия связей с метро рассчитана заранее (ДТС + тротуары ОДХ).
+// Контуры и исходные атрибуты — из открытых районных слоёв «Тропинки», «Тротуары» и «Объекты ОДХ».
+window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderLayerTotal }) {
+  const COLOR = { dts: '#c2185b', odh: '#00838f', route: '#1557c0' };
   const root = document.getElementById('metroDts');
-  const toggle = root.querySelector('input');
-  const total = root.querySelector('.count');
+  const toggle = root.querySelector('input[data-key="metro_dts"]');
+  const total = root.querySelector('label > .count');
   const panel = root.querySelector('[data-panel]');
+  const subToggles = {
+    dts: root.querySelector('input[data-category="dts"]'),
+    odh: root.querySelector('input[data-category="odh"]'),
+  };
+  const subCounts = {
+    dts: root.querySelector('[data-count="dts"]'),
+    odh: root.querySelector('[data-count="odh"]'),
+  };
+  const stationSelect = root.querySelector('select[data-station]');
+  const directionSelect = root.querySelector('select[data-direction]');
+  const filterLabels = [...root.querySelectorAll('.metro-dts-filter')];
   const note = root.querySelector('[data-note]');
-  const select = root.querySelector('select');
   const card = root.querySelector('[data-card]');
   const retry = root.querySelector('button');
   const api = window.saoMapApi || window.ymaps3;
   const lines = [];
   const preview = [];
-  let data;
-  let request;
-  let active;
+  let datasets = null;
+  let request = null;
+  let active = null;
   let visible = false;
 
   function clear(items) {
@@ -28,15 +40,46 @@ window.initMetroDts = function ({ map, slug, district, paths, renderLayerTotal }
     card.hidden = true;
   }
 
-  function addLine(items, id, coordinates, color, width, onClick) {
+  function addLine(items, id, coordinates, color, width, opacity, onClick) {
     const child = new api.YMapFeature({
-      id, geometry: { type: 'LineString', coordinates },
-      style: { stroke: [{ color, width, opacity: 0.94 }], interactive: !!onClick,
-        cursor: onClick ? 'pointer' : 'default' },
+      id,
+      geometry: { type: 'LineString', coordinates },
+      style: {
+        stroke: [{ color, width, opacity }],
+        interactive: !!onClick,
+        cursor: onClick ? 'pointer' : 'default',
+      },
       onClick,
     });
     map.addChild(child);
     items.push(child);
+  }
+
+  function formatMeters(meters) {
+    if (!Number.isFinite(meters) || meters <= 0) return null;
+    return meters.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' м';
+  }
+
+  function formatDirections(links) {
+    const dirs = new Set(links.map(link => link.direction));
+    if (dirs.has('to') && dirs.has('from')) return 'К метро и от метро';
+    if (dirs.has('to')) return 'Только к метро';
+    if (dirs.has('from')) return 'Только от метро';
+    return null;
+  }
+
+  function formatGatesSummary(links) {
+    const byStation = new Map();
+    for (const link of links) {
+      let set = byStation.get(link.station);
+      if (!set) { set = new Set(); byStation.set(link.station, set); }
+      const label = (link.direction === 'to' ? 'вход' : 'выход') + (link.number ? ' ' + link.number : '');
+      set.add(label);
+    }
+    return [...byStation.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], 'ru'))
+      .map(([station, gates]) => station + ': ' + [...gates].sort((a, b) => a.localeCompare(b, 'ru', { numeric: true })).join(', '))
+      .join('; ');
   }
 
   function showRoute(button, link) {
@@ -46,7 +89,7 @@ window.initMetroDts = function ({ map, slug, district, paths, renderLayerTotal }
     active = button;
     active.setAttribute('aria-pressed', 'true');
     const route = link.route;
-    addLine(preview, 'metro-dts-route', route, '#1557c0', 4);
+    addLine(preview, 'metro-dts-route', route, COLOR.route, 4, 0.96);
     const pin = document.createElement('span');
     pin.className = 'metro-dts-pin';
     pin.textContent = 'М' + (link.number ? ' · ' + link.number : '');
@@ -55,22 +98,78 @@ window.initMetroDts = function ({ map, slug, district, paths, renderLayerTotal }
     map.addChild(marker);
     preview.push(marker);
     const x = route.map(p => p[0]), y = route.map(p => p[1]);
-    map.update({ location: { bounds: [[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]] },
-      duration: 300 });
+    map.update({
+      location: { bounds: [[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]] },
+      duration: 300,
+    });
   }
 
-  function showCard(feature, links) {
+  function appendFacts(parent, rows) {
+    const dl = document.createElement('dl');
+    dl.className = 'metro-dts-facts';
+    for (const [label, value] of rows) {
+      if (value == null || value === '') continue;
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = String(value);
+      dl.append(dt, dd);
+    }
+    parent.append(dl);
+  }
+
+  function showCard(kind, feature, links, branchIndices) {
     clearSelection();
     const p = feature.properties;
+    const stationsList = [...new Set(links.map(link => link.station))]
+      .sort((a, b) => a.localeCompare(b, 'ru'))
+      .join(', ');
+    const directions = formatDirections(links);
     const title = document.createElement('strong');
-    title.textContent = 'ДТС · ' + p.pathId;
-    const address = document.createElement('div');
-    address.textContent = paths()?.find(f => String(f.properties.id) === p.pathId)?.properties.parent_object_name || district;
-    const volume = document.createElement('div');
-    volume.textContent = 'Входов в здания по всем станциям — ' + p.origins;
+
+    if (kind === 'odh') {
+      const sw = sidewalks?.()?.find(f => String(f.properties.id) === p.sidewalkId)?.properties;
+      const allShown = branchIndices.length === feature.geometry.coordinates.length;
+      const subsetLength = Array.isArray(p.branchLengths)
+        ? branchIndices.reduce((sum, i) => sum + (Number(p.branchLengths[i]) || 0), 0)
+        : Number(p.lengthM);
+      const lengthM = allShown && Number.isFinite(Number(p.lengthM))
+        ? Number(p.lengthM)
+        : Math.min(Number(p.lengthM) || Infinity, subsetLength);
+      title.textContent = 'Тротуар ОДХ · ' + p.sidewalkId;
+      card.append(title);
+      appendFacts(card, [
+        ['Тип объекта', p.objectType || sw?.object_type_name],
+        ['ID тротуара', p.sidewalkId],
+        ['ID связанного ОДХ', p.odhId],
+        ['Адрес', p.address || sw?.parent_object_name],
+        ['Район', district],
+        ['Станции метро', stationsList],
+        ['Входы и выходы', formatGatesSummary(links)],
+        ['Направления', directions],
+        ['Расчётная востребованность', p.origins.toLocaleString('ru-RU') + ' входов в здания'],
+        ['Длина участка', formatMeters(lengthM)],
+      ]);
+    } else {
+      const address = paths?.()?.find(f => String(f.properties.id) === p.pathId)?.properties.parent_object_name;
+      title.textContent = 'ДТС · ' + p.pathId;
+      card.append(title);
+      appendFacts(card, [
+        ['Тип объекта', 'Дворовая дорожка (ДТС)'],
+        ['ID дорожки', p.pathId],
+        ['Адрес', address],
+        ['Район', district],
+        ['Станции метро', stationsList],
+        ['Направления', directions],
+        ['Расчётная востребованность', p.origins.toLocaleString('ru-RU') + ' входов в здания'],
+      ]);
+    }
+
     const hint = document.createElement('div');
-    hint.textContent = 'Выберите пример маршрута через эту дорожку';
-    card.append(title, address, volume, hint);
+    hint.textContent = kind === 'odh'
+      ? 'Выберите пример маршрута через этот тротуар'
+      : 'Выберите пример маршрута через эту дорожку';
+    card.append(hint);
     for (const link of links) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -92,58 +191,109 @@ window.initMetroDts = function ({ map, slug, district, paths, renderLayerTotal }
     card.scrollIntoView({ block: 'center' });
   }
 
+  function filterLinks(links) {
+    const station = stationSelect.value;
+    const direction = directionSelect.value;
+    return links.filter(link => (!station || link.station === station) && (!direction || link.direction === direction));
+  }
+
   function draw() {
     clearSelection();
     clear(lines);
-    const on = visible && toggle.checked && !!data;
+    const on = visible && toggle.checked && !!datasets;
     toggle.closest('label').classList.toggle('off', !on);
     panel.hidden = !on;
-    if (!on) select.value = '';
-    renderLayerTotal();
-    if (!data) return;
-    if (!on) { total.textContent = data.features.length; return; }
-    let count = 0;
-    for (const feature of data.features) {
-      const p = feature.properties;
-      const links = p.links.filter(link => !select.value || link.station === select.value);
-      if (!links.length) continue;
-      count++;
-      for (const i of new Set(links.flatMap(link => link.lines))) {
-        addLine(lines, feature.id + '-' + i, feature.geometry.coordinates[i],
-          '#c2185b', 4 + Math.min(5, Math.log2(p.origins)), () => showCard(feature, links));
-      }
+    if (!on) {
+      stationSelect.value = '';
+      directionSelect.value = '';
     }
-    total.textContent = count;
+    renderLayerTotal();
+    if (!datasets) return;
+    if (!on) {
+      const dtsLen = datasets.dts.features.length;
+      const odhLen = datasets.odh.features.length;
+      total.textContent = dtsLen + odhLen;
+      subCounts.dts.textContent = dtsLen;
+      subCounts.odh.textContent = odhLen;
+      return;
+    }
+
+    let drawnTotal = 0;
+    // Сначала рисуем тротуары ОДХ, затем дворовые дорожки ДТС.
+    for (const kind of ['odh', 'dts']) {
+      const enabled = subToggles[kind].checked;
+      subToggles[kind].closest('label').classList.toggle('off', !enabled);
+      let matched = 0;
+      for (const feature of datasets[kind].features) {
+        const p = feature.properties;
+        const links = filterLinks(p.links);
+        if (!links.length) continue;
+        matched++;
+        if (!enabled) continue;
+        drawnTotal++;
+        const indices = [...new Set(links.flatMap(link => link.lines))];
+        const width = 4 + Math.min(5, Math.log2(p.origins));
+        const opacity = kind === 'odh' ? 0.92 : 0.94;
+        for (const i of indices) {
+          addLine(lines, feature.id + '-' + i, feature.geometry.coordinates[i],
+            COLOR[kind], width, opacity, () => showCard(kind, feature, links, indices));
+        }
+      }
+      subCounts[kind].textContent = matched;
+    }
+    total.textContent = drawnTotal;
+  }
+
+  function validateDataset(result, idField) {
+    if (result.district !== district || result.type !== 'FeatureCollection' || !Array.isArray(result.features)
+        || result.features.some(f => f.geometry?.type !== 'MultiLineString'
+          || !f.properties?.[idField]
+          || !f.properties?.links?.length
+          || f.properties.links.some(link =>
+            !link.station || (link.direction !== 'to' && link.direction !== 'from')
+            || !link.route?.length || !link.lines?.length
+            || link.lines.some(i => !f.geometry.coordinates[i]?.length)))) {
+      throw new Error('Неверные данные подходов к метро');
+    }
+    return result;
+  }
+
+  async function fetchJson(url, signal) {
+    const response = await fetch(url, { cache: 'no-store', signal });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return response.json();
   }
 
   async function load() {
-    if (request || data || !visible) return;
+    if (request || datasets || !visible) return;
     const controller = new AbortController();
     request = controller;
     retry.hidden = true;
     total.textContent = '…';
     toggle.disabled = true;
     try {
-      const response = await fetch('metro-dts/' + slug + '.geojson', { cache: 'no-store', signal: controller.signal });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const result = await response.json();
+      const [dtsRaw, odhRaw] = await Promise.all([
+        fetchJson('metro-dts/' + slug + '.geojson', controller.signal),
+        fetchJson('metro-odh/' + slug + '.geojson', controller.signal),
+      ]);
       if (request !== controller) return;
-      if (result.district !== district || result.type !== 'FeatureCollection' || !Array.isArray(result.features)
-          || result.features.some(f => f.geometry?.type !== 'MultiLineString'
-            || !f.properties?.links?.length || f.properties.links.some(link =>
-              !link.station || !link.route?.length || !link.lines?.length
-              || link.lines.some(i => !f.geometry.coordinates[i]?.length)))) {
-        throw new Error('Неверные данные подходов к метро');
+      const dts = validateDataset(dtsRaw, 'pathId');
+      const odh = validateDataset(odhRaw, 'sidewalkId');
+      const stations = new Set([
+        ...dts.features.flatMap(f => f.properties.links.map(link => link.station)),
+        ...odh.features.flatMap(f => f.properties.links.map(link => link.station)),
+      ]);
+      stationSelect.replaceChildren(new Option('Все станции', ''));
+      for (const name of [...stations].sort((a, b) => a.localeCompare(b, 'ru'))) {
+        stationSelect.add(new Option(name, name));
       }
-      const stations = new Set(result.features.flatMap(f => f.properties.links.map(link => link.station)));
-      select.replaceChildren(new Option('Все станции', ''));
-      for (const name of [...stations].sort((a, b) => a.localeCompare(b, 'ru'))) select.add(new Option(name, name));
-      select.hidden = !stations.size;
-      const distance = (result.limitM / 1000).toLocaleString('ru-RU') + ' км';
+      for (const el of filterLabels) el.hidden = !stations.size;
+      const limitM = dts.limitM || odh.limitM || 2000;
+      const distance = (limitM / 1000).toLocaleString('ru-RU') + ' км';
       note.textContent = stations.size
-        ? 'Пешком до ' + distance + '. Толщина линии показывает число входов в здания, откуда путь к метро проходит здесь. Нажмите на дорожку для проверки.'
-        : 'В пределах ' + distance + ' по пешеходной сети подходов ДТС к метро не найдено.';
-      data = result;
+        ? 'Пешком до ' + distance + '. Толщина линии отражает расчётную востребованность (число входов в здания, не замер трафика). Нажмите на линию для проверки.'
+        : 'В пределах ' + distance + ' по пешеходной сети подходов ДТС и тротуаров ОДХ к метро не найдено.';
+      datasets = { dts, odh };
       toggle.disabled = false;
       draw();
     } catch (error) {
@@ -158,7 +308,10 @@ window.initMetroDts = function ({ map, slug, district, paths, renderLayerTotal }
 
   retry.addEventListener('click', load);
   toggle.addEventListener('change', draw);
-  select.addEventListener('change', draw);
+  subToggles.dts.addEventListener('change', draw);
+  subToggles.odh.addEventListener('change', draw);
+  stationSelect.addEventListener('change', draw);
+  directionSelect.addEventListener('change', draw);
   return {
     setVisible(value) {
       visible = Boolean(value);
@@ -168,6 +321,8 @@ window.initMetroDts = function ({ map, slug, district, paths, renderLayerTotal }
         request?.abort();
         request = null;
         toggle.checked = false;
+        subToggles.dts.checked = true;
+        subToggles.odh.checked = true;
         draw();
       }
       renderLayerTotal();

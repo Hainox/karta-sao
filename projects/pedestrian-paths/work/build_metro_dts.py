@@ -1,4 +1,4 @@
-"""Рассчитать подходы ДТС к метро по публичным данным районов и локальному PBF OSM."""
+"""Рассчитать подходы ДТС и тротуаров ОДХ к метро по публичным данным районов и локальному PBF OSM."""
 import argparse
 import hashlib
 import heapq
@@ -18,6 +18,12 @@ METRO = "Московский метрополитен"
 WALK = {"footway", "path", "steps", "pedestrian", "living_street", "residential", "service",
         "unclassified", "track"}
 FOOT = {"yes", "designated", "permissive", "official"}
+ODH_SIDEWALK_TYPES = {
+    "Примыкающий к ПЧ",
+    "Не примыкающий к ПЧ",
+    "Примыкающий к ПЧ.ТПУ",
+    "Не примыкающий к ПЧ.ТПУ",
+}
 TO_M = Transformer.from_crs(4326, 32637, always_xy=True).transform
 TO_LL = Transformer.from_crs(32637, 4326, always_xy=True).transform
 SNAP_M = 15
@@ -56,6 +62,106 @@ def source_data():
     if len(districts) != 16 or not doors or not paths:
         raise ValueError("Неполный комплект районов, дорожек или подъездов")
     return districts, paths, doors
+
+
+def source_sidewalks(districts):
+    """Загрузить пешеходные тротуары ОДХ (type_id=14, parent_type_id=1, source=sidewalk) из 16 районов."""
+    sidewalks = {}
+    for slug, (district, _) in districts.items():
+        for f in read_features(LAYERS / slug / "sidewalks.geojson"):
+            p = f["properties"]
+            if (p.get("source") != "sidewalk" or p.get("type_id") != 14 or p.get("parent_type_id") != 1
+                    or p.get("object_type_name") not in ODH_SIDEWALK_TYPES):
+                continue
+            if p["district"] != district or p["id"] in sidewalks:
+                raise ValueError(f"Проверьте принадлежность тротуара ОДХ {p['id']}")
+            polygon = project(f["geometry"]).buffer(0)
+            if polygon.is_empty:
+                raise ValueError(f"Пустой контур тротуара ОДХ {p['id']}")
+            meta = {
+                "objectType": p.get("object_type_name") or "",
+                "address": p.get("parent_object_name") or "",
+            }
+            sidewalks[p["id"]] = (slug, polygon, meta)
+    if not sidewalks:
+        raise ValueError("Не найдены исходные тротуары ОДХ")
+    return sidewalks
+
+
+def odh_polygons(districts):
+    """Загрузить все полигоны ОДХ (16 районов), чтобы дороги на границах районов не теряли контур."""
+    items = []
+    for slug in districts:
+        for f in read_features(LAYERS / slug / "odh.geojson"):
+            poly = project(f["geometry"]).buffer(0)
+            if not poly.is_empty:
+                items.append((slug, str(f["properties"]["id"]), poly))
+    if not items:
+        raise ValueError("Не найдены полигоны ОДХ")
+    return items
+
+
+def masked_odh_sidewalks(sidewalks, districts, odh_items):
+    """Ограничить каждый тротуар ОДХ тремя условиями: сам тротуар, район, контур ОДХ (без ДП/СП)."""
+    odh_tree = geo.STRtree([poly for _, _, poly in odh_items])
+    dpsp = []
+    for slug in districts:
+        for kind in ("dp", "sp"):
+            dpsp.extend(project(f["geometry"]).buffer(0)
+                        for f in read_features(LAYERS / slug / f"{kind}.geojson"))
+    dpsp_tree = geo.STRtree(dpsp)
+    selected = {}
+    outside_odh = []
+    partial_odh = {}
+    for key, (slug, poly, meta) in sidewalks.items():
+        area = poly.intersection(districts[slug][1])
+        oidx = odh_tree.query(area, predicate="intersects")
+        if not len(oidx):
+            outside_odh.append({"district": districts[slug][0], "sidewalkId": str(key),
+                                "address": meta["address"], "objectType": meta["objectType"]})
+            continue
+        odh_overlap = area.intersection(geo.union_all(odh_tree.geometries[oidx]))
+        ratio = odh_overlap.area / poly.area if poly.area > 0 else 0.0
+        if ratio < 0.95:
+            partial_odh[key] = round(ratio, 3)
+        area = odh_overlap
+        didx = dpsp_tree.query(area, predicate="intersects")
+        if len(didx):
+            area = area.difference(geo.union_all(dpsp_tree.geometries[didx]))
+        if area.area > 0:
+            selected[key] = area
+    return selected, odh_tree, outside_odh, partial_odh
+
+
+def match_odh_id(geom_m, odh_items, odh_tree):
+    """Установить ID связанного ОДХ по пересечению выделенного участка в EPSG:32637.
+
+    Если однозначно доминирует один полигон ОДХ (>=50% длины и ни один другой не покрывает >=50%),
+    возвращает его ID. При двусмысленном перекрытии контуров ОДХ возвращает (None, [кандидаты]).
+    """
+    length = geom_m.length
+    if length <= 0:
+        return None, []
+    hits = []
+    for idx in odh_tree.query(geom_m, predicate="intersects"):
+        _, oid, poly = odh_items[idx]
+        cov = geom_m.intersection(poly.buffer(0.05)).length / length
+        if cov >= 0.5:
+            hits.append((cov, oid))
+    hits.sort(reverse=True)
+    if len(hits) == 1:
+        return hits[0][1], []
+    if len(hits) > 1:
+        return None, [oid for _, oid in hits]
+    # Запасной случай: участок разбит между стыкующимися контурами ОДХ (<50% в каждом).
+    parts = []
+    for idx in odh_tree.query(geom_m, predicate="intersects"):
+        _, oid, poly = odh_items[idx]
+        cov = geom_m.intersection(poly.buffer(0.05)).length / length
+        if cov > 0.05:
+            parts.append((cov, oid))
+    parts.sort(reverse=True)
+    return None, [oid for _, oid in parts]
 
 
 def closed(tags):
@@ -121,7 +227,7 @@ def network(pbf, outline, limit):
     entries, stops, blocked, buildings = osm_nodes(pbf, outline, limit)
     x0, y0, x1, y1 = geo.transform(outline.buffer(limit + 250), TO_LL, interleaved=False).bounds
     forward, reverse = defaultdict(dict), defaultdict(dict)
-    coords, ground, on_foot, walls, facades = {}, set(), set(), [], []
+    coords, ground, on_foot, on_foot_odh, walls, facades = {}, set(), set(), set(), [], []
     ways = osm.FileProcessor(str(pbf)).with_locations().with_filter(
         osm.filter.EntityFilter(osm.osm.WAY)).with_filter(osm.filter.KeyFilter("highway", "barrier", "building"))
     for way in ways:
@@ -143,6 +249,7 @@ def network(pbf, outline, limit):
             continue
         at_ground = surface(t) and not indoor
         one_way = t.get("oneway:foot", t.get("foot:oneway", t.get("oneway") if indoor else None))
+        is_crossing = t.get("footway") == "crossing"
         for a, b in pairwise(way.nodes):
             u, v = a.ref, b.ref
             if u in blocked or v in blocked or not a.location.valid() or not b.location.valid():
@@ -159,14 +266,19 @@ def network(pbf, outline, limit):
             if one_way not in ("yes", "1", "true") and t.get("foot:backward") != "no":
                 forward[v][u] = reverse[u][v] = length
             if at_ground:
-                ground.add(tuple(sorted((u, v))))
+                pair = tuple(sorted((u, v)))
+                ground.add(pair)
                 if t["highway"] in {"footway", "path", "pedestrian", "steps", "cycleway"}:
-                    on_foot.add(tuple(sorted((u, v))))
+                    on_foot.add(pair)
+                    # Для тротуаров ОДХ исключаем переходы (crossing) и лестницы (steps):
+                    # они остаются в графе маршрутизации, но не дают ложной подсветки тротуара.
+                    if t["highway"] != "steps" and not is_crossing:
+                        on_foot_odh.add(pair)
     obstacles = geo.STRtree(walls), geo.STRtree(facades)
-    return entries, stops, buildings, forward, reverse, coords, ground, on_foot, obstacles
+    return entries, stops, buildings, forward, reverse, coords, ground, on_foot, on_foot_odh, obstacles
 
 
-def origins(doors, buildings, coords, ground, obstacles, outline, forward, reverse, on_foot):
+def origins(doors, buildings, coords, ground, obstacles, outline, forward, reverse, on_foot, on_foot_odh=None):
     """Только короткая привязка подъезда. Метро и пересечения соединяются строго по ID узла."""
     walls, facades = obstacles
     edges = sorted(ground)
@@ -206,6 +318,9 @@ def origins(doors, buildings, coords, ground, obstacles, outline, forward, rever
         if (u, v) in on_foot:
             on_foot.remove((u, v))
             on_foot.update(tuple(sorted(pair)) for pair in pairwise(chain))
+        if on_foot_odh is not None and (u, v) in on_foot_odh:
+            on_foot_odh.remove((u, v))
+            on_foot_odh.update(tuple(sorted(pair)) for pair in pairwise(chain))
     registered = len(starts)
     # Дополняем реестр только фактическими входами на графе без близкого дубля.
     registry = geo.STRtree(doors)
@@ -322,10 +437,11 @@ def to_wgs(line):
         line, TO_LL, interleaved=False).coords]
 
 
-def serialize(key, groups, coords, entries):
+def serialize(key, groups, coords, entries, *, prefix="metro-dts-", id_field="pathId", extra=None):
     # Отдельная линия для каждой реально подтверждённой связки, чтобы фильтр по
     # станции не закрашивал соседние ветви того же контура.
-    branches, evidence, origins, indices = [], [], set(), {}
+    branches, branch_lengths, evidence, origins, indices = [], [], [], set(), {}
+    geom_parts = []
     for (name, direction, gate), item in sorted(groups.items()):
         origins.update(item["origins"])
         witness = LineString([coords[n] for n in item["witness"]])
@@ -336,13 +452,21 @@ def serialize(key, groups, coords, entries):
             if signature not in indices:
                 indices[signature] = len(branches)
                 branches.append(to_wgs(line))
+                branch_lengths.append(round(line.length, 1))
+                geom_parts.append(line)
             lines.append(indices[signature])
         evidence.append(dict(station=name, direction=direction, gate=gate, number=entries[gate][0],
                              origins=len(item["origins"]), lines=lines,
                              route=to_wgs(witness)))
-    return {"type": "Feature", "id": f"metro-dts-{key}",
+    merged = geo.union_all(geom_parts) if geom_parts else None
+    props = {id_field: str(key), "origins": len(origins), "links": evidence}
+    if extra:
+        props.update(extra)
+        props["lengthM"] = round(merged.length, 1) if merged is not None else 0.0
+        props["branchLengths"] = branch_lengths
+    return {"type": "Feature", "id": f"{prefix}{key}",
             "geometry": {"type": "MultiLineString", "coordinates": branches},
-            "properties": {"pathId": str(key), "origins": len(origins), "links": evidence}}
+            "properties": props}, merged
 
 
 def save_json(path, value):
@@ -350,34 +474,12 @@ def save_json(path, value):
                     + "\n", encoding="utf-8", newline="\n")
 
 
-def build(pbf, limit, destination):
-    import osmium as osm
-
-    districts, paths, doors = source_data()
-    outline = geo.union_all([a[1] for a in districts.values()])
-    geo.prepare(outline)
-    entries, stops, buildings, fwd, rev, coords, ground, walk, obstacles = network(pbf, outline, limit)
-    starts, registered = origins(doors, buildings, coords, ground, obstacles, outline, fwd, rev, walk)
-    trips = list(journeys(stops, starts, fwd, rev, limit))
-    used = {path[-1] for _, _, _, path in trips}
-    print(f"Привязано подъездов {registered}/{len(doors)}, дополнительных входов {len(starts)-registered}, "
-          f"маршрутов {len(trips)}, входов метро в маршрутах {len(used)}")
-    areas = masked_paths(paths, districts)
-    found = find_paths(areas, trips, coords, walk)
-    if not found:
-        raise ValueError("Нет подтверждённых подходов. Проверьте географию и полноту PBF")
-    grouped = defaultdict(list)
-    for key, values in sorted(found.items()):
-        grouped[paths[key][0]].append(serialize(key, values, coords, entries))
-
-    header = osm.io.Reader(str(pbf)).header()
-    meta = dict(limitM=limit, osmTimestamp=header.get("osmosis_replication_timestamp"),
-                attribution="© OpenStreetMap contributors · ODbL", license="https://www.openstreetmap.org/copyright")
+def write_dataset(destination, districts, grouped, found, stops, entries, fwd, rev, used, meta, common_stats,
+                  input_count, extra_stats=None):
     doors_used = {gate for values in found.values() for _, _, gate in values}
-    stats = dict(**meta, pbfSha256=hashlib.sha256(pbf.read_bytes()).hexdigest(),
-                 inputPaths=len(paths), inputEntrances=len(doors), matchedEntrances=registered,
-                 extraEntrances=len(starts)-registered, routedOrigins=len({t[0] for t in trips}),
-                 journeys=len(trips), total=len(found), districts={}, stations={})
+    stats = dict(**meta, **common_stats, inputPaths=input_count, total=len(found), districts={}, stations={})
+    if extra_stats:
+        stats.update(extra_stats)
     destination.mkdir(exist_ok=True, parents=True)
     for slug, (district, _) in districts.items():
         features = grouped[slug]
@@ -396,12 +498,101 @@ def build(pbf, limit, destination):
     print(f"Итого {len(found)}, узлов входа/выхода {len(doors_used)}")
 
 
+def build(pbf, limit, destination, odh_destination=None, kind="all"):
+    import osmium as osm
+
+    districts, paths, doors = source_data()
+    outline = geo.union_all([a[1] for a in districts.values()])
+    geo.prepare(outline)
+    entries, stops, buildings, fwd, rev, coords, ground, walk, walk_odh, obstacles = network(pbf, outline, limit)
+    starts, registered = origins(doors, buildings, coords, ground, obstacles, outline, fwd, rev, walk, walk_odh)
+    trips = list(journeys(stops, starts, fwd, rev, limit))
+    used = {path[-1] for _, _, _, path in trips}
+    print(f"Привязано подъездов {registered}/{len(doors)}, дополнительных входов {len(starts)-registered}, "
+          f"маршрутов {len(trips)}, входов метро в маршрутах {len(used)}")
+
+    header = osm.io.Reader(str(pbf)).header()
+    meta = dict(limitM=limit, osmTimestamp=header.get("osmosis_replication_timestamp"),
+                attribution="© OpenStreetMap contributors · ODbL", license="https://www.openstreetmap.org/copyright")
+    common_stats = dict(pbfSha256=hashlib.sha256(pbf.read_bytes()).hexdigest(),
+                        inputEntrances=len(doors), matchedEntrances=registered,
+                        extraEntrances=len(starts) - registered,
+                        routedOrigins=len({t[0] for t in trips}), journeys=len(trips))
+
+    if kind in ("all", "dts"):
+        print("--- Расчёт ДТС ---")
+        areas = masked_paths(paths, districts)
+        found = find_paths(areas, trips, coords, walk)
+        if not found:
+            raise ValueError("Нет подтверждённых подходов ДТС. Проверьте географию и полноту PBF")
+        grouped = defaultdict(list)
+        for key, values in sorted(found.items()):
+            feature, _ = serialize(key, values, coords, entries)
+            grouped[paths[key][0]].append(feature)
+        write_dataset(destination, districts, grouped, found, stops, entries, fwd, rev, used,
+                      meta, common_stats, len(paths))
+
+    if kind in ("all", "odh"):
+        print("--- Расчёт тротуаров ОДХ ---")
+        odh_dest = odh_destination or (ROOT / "districts" / "metro-odh")
+        sidewalks = source_sidewalks(districts)
+        odh_items = odh_polygons(districts)
+        areas, odh_tree, outside_odh, partial_odh = masked_odh_sidewalks(sidewalks, districts, odh_items)
+        found = find_paths(areas, trips, coords, walk_odh)
+        if not found:
+            raise ValueError("Нет подтверждённых подходов тротуаров ОДХ. Проверьте географию и полноту PBF")
+        grouped = defaultdict(list)
+        unique_odh_ids = set()
+        total_length_m = 0.0
+        ambiguous_odh = []
+        partial_selected = []
+        for key, values in sorted(found.items()):
+            slug, _, sw_meta = sidewalks[key]
+            feature, geom_m = serialize(
+                key, values, coords, entries,
+                prefix="metro-dts-odh-", id_field="sidewalkId",
+                extra={"objectType": sw_meta["objectType"], "address": sw_meta["address"]},
+            )
+            odh_id, candidates = match_odh_id(geom_m, odh_items, odh_tree)
+            if odh_id is not None:
+                feature["properties"]["odhId"] = odh_id
+                unique_odh_ids.add(odh_id)
+            else:
+                ambiguous_odh.append({
+                    "district": districts[slug][0], "sidewalkId": str(key),
+                    "address": sw_meta["address"], "odhCandidates": candidates,
+                })
+            if key in partial_odh:
+                partial_selected.append({
+                    "district": districts[slug][0], "sidewalkId": str(key),
+                    "address": sw_meta["address"], "odhAreaRatio": partial_odh[key],
+                })
+            total_length_m += geom_m.length
+            grouped[slug].append(feature)
+        extra_stats = {
+            "uniqueOdhIds": len(unique_odh_ids),
+            "totalLengthM": round(total_length_m, 1),
+            "disputed": {
+                "outsideOdhCount": len(outside_odh),
+                "outsideOdh": outside_odh,
+                "ambiguousOdhCount": len(ambiguous_odh),
+                "ambiguousOdh": ambiguous_odh,
+                "partialOdhSelectedCount": len(partial_selected),
+                "partialOdhSelected": partial_selected,
+            },
+        }
+        write_dataset(odh_dest, districts, grouped, found, stops, entries, fwd, rev, used,
+                      meta, common_stats, len(sidewalks), extra_stats=extra_stats)
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("pbf", type=Path)
     cli.add_argument("--limit", type=int, default=2000, help="Длина пути от подъезда в метрах")
     cli.add_argument("--out", type=Path, default=ROOT / "districts" / "metro-dts")
+    cli.add_argument("--odh-out", type=Path, default=ROOT / "districts" / "metro-odh")
+    cli.add_argument("--kind", choices=("all", "dts", "odh"), default="all")
     args = cli.parse_args()
     if args.limit <= 0:
         cli.error("--limit должен быть положительным")
-    build(args.pbf, args.limit, args.out)
+    build(args.pbf, args.limit, args.out, args.odh_out, args.kind)
