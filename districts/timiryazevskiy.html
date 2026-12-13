@@ -34,6 +34,14 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 .layer-row{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;user-select:none}
 .layer-row+.layer-row{margin-top:6px}
 .layer-row input{accent-color:var(--accent)}
+#metroDts{margin-top:6px}
+#metroDts [hidden]{display:none}
+#metroDts select,#metroDts button{width:100%;margin-top:6px;white-space:normal;overflow-wrap:anywhere}
+#metroDts select{padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:inherit}
+#metroDts [data-card]{margin-top:10px;padding:12px;background:var(--accent-soft);border-radius:12px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#metroDts [data-card] div{margin-top:6px}
+#metroDts [aria-pressed=true]{background:#1557c0;color:white}
+.metro-dts-pin{display:inline-block;transform:translate(-50%,-100%);padding:4px 8px;white-space:nowrap;background:#1557c0;color:white;border:2px solid white;border-radius:12px;font:bold 13px sans-serif}
 .swatch{flex:0 0 16px;width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.18)}
 .layer-row .label{flex:1;font-size:14px;font-weight:700}
 .layer-row .count{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
@@ -178,7 +186,20 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
     <p class="hud-lead">Граница округа, дворы и слои благоустройства по данным АСУ ОДС.</p>
     <details class="hud-section" data-hud-key="district-layers" open>
       <summary><span class="hud-title">Слои карты</span><span class="hud-meta" id="layerTotal"></span><span class="hud-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-      <div class="hud-body"><div id="layerControls"></div></div>
+      <div class="hud-body"><div id="layerControls"></div>
+        <div id="metroDts" hidden>
+          <label class="layer-row off"><input type="checkbox" data-key="metro_dts" disabled>
+            <span class="swatch" style="background:#c2185b"></span>
+            <span class="label">Наибольшая проходимость ДТС</span><span class="count">…</span>
+          </label>
+          <button type="button" class="hud-btn" hidden>Не удалось загрузить. Повторить</button>
+          <div data-panel hidden>
+            <select aria-label="Станция метро"></select>
+            <div class="shoot-hint"><span data-note></span> Расчёт по данным <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>.</div>
+            <div data-card hidden></div>
+          </div>
+        </div>
+      </div>
     </details>
     <details class="hud-section" data-hud-key="district-shoot" open>
       <summary><span class="hud-title"><b>Точки съёмки</b></span><span class="hud-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
@@ -234,6 +255,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 <script src="park-digitization-layer.js?v=20261208-fallback3"></script>
 <script src="sidewalk-shoot-layer.js?v=20261208-fallback3"></script>
 <script src="entrance-ref-layer.js?v=20261208-fallback3"></script>
+<script src="metro-dts.js?v=20261213"></script>
 <script>
 (() => {
   const SLUG = 'timiryazevskiy';
@@ -260,8 +282,6 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
     { key: 'odh',       label: 'Объекты ОДХ',         color: '#5f7f95', enabled: false },
     { key: 'peshehodnye_dorozhki', label: 'Пешеходные дорожки · АСУ ОДС', color: '#2a6a2a', enabled: false, prefectureOnly: true, load: 'pedestrian-paths' },
     { key: 'path_points', label: 'Точки съёмки · дорожки', color: '#e07b00', enabled: false, prefectureOnly: true, load: 'path-points' },
-    { key: 'popular_paths', label: 'Самые проходные дорожки', color: '#c2185b', enabled: false, prefectureOnly: true, load: 'popular-paths', outline: { color: '#8e0038', width: 2.4 } },
-    { key: 'popular_path_points', label: 'Точки съёмки · популярные', color: '#c2185b', enabled: false, prefectureOnly: true, load: 'popular-points' },
   ];
   const PATH_POINT_COLORS = { empty: '#e07b00', pending: '#1f78b4', accepted: '#2e9e52', rework: '#c2432e' };
   const PATH_POINT_LABELS = { empty: 'Нет фото', pending: 'На проверке', accepted: 'Принято', rework: 'На доработке' };
@@ -303,7 +323,6 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       ['Площадь, м²', p.total_area != null ? Number(p.total_area).toLocaleString('ru-RU') : null],
       ['В составе', !isPedestrianPath && !p.source_id ? p.parent_object_name : null],
       ['Статус', p.object_status_name],
-      ['Популярная', p.popular ? 'да, №' + p.popular_rank : null],
       ['Адрес', isPedestrianPath || p.source_id ? p.parent_object_name : null],
       ['ID в таблице', p.source_id || (isPedestrianPath ? p.id : null)],
       ['Балансодержатель', p.balance_holder],
@@ -324,7 +343,6 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
         ['Площадь, м²', p.area != null ? Number(p.area).toLocaleString('ru-RU') : null],
         ['Точка вдоль трассы', p.ordinal],
         ['ID дорожки', p.path_id],
-        ['Популярная', p.popular ? 'да, №' + p.popular_rank : null],
       ].filter(([, v]) => v != null && v !== '');
       $('card').innerHTML = `<dl class="pin-facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
       return;
@@ -399,6 +417,8 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
     state.sidewalkLayer = window.initSidewalkShootLayer({ map: state.map, slug: SLUG, district: DISTRICT, apiRequest, escapeHtml, centerSelection, popover: state.popover, getUser: () => state.photoUser, preparePointPhoto, editor: state.editor, bearing, featureStyle,
       exitOtherEditing: () => { if (state.shootMode) setShootMode(false); state.editor?.clear(); },
     });
+    state.metroDts = window.initMetroDts?.({ map: state.map, slug: SLUG, district: DISTRICT,
+      paths: () => state.layers.paths?.features, renderLayerTotal });
     state.entranceLayer = window.initEntranceRefLayer({ map: state.map, slug: SLUG, escapeHtml, centerSelection, popover: state.popover });
     await loadPhotoPoints();
     renderShootMarkers();
@@ -444,16 +464,6 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
         },
       })).filter((feature) => feature.geometry.coordinates.every(Number.isFinite));
     }
-    if (layer.load === 'popular-paths') {
-      const base = await ensureLayer('peshehodnye_dorozhki');
-      return (base?.features || []).filter((feature) => feature.properties?.popular === true)
-        .map((feature) => ({ ...feature, properties: { ...feature.properties } }));
-    }
-    if (layer.load === 'popular-points') {
-      const base = await ensureLayer('path_points');
-      return (base?.features || []).filter((feature) => feature.properties?.popular === true)
-        .map((feature) => ({ ...feature, properties: { ...feature.properties, color: layer.color } }));
-    }
     if (layer.load === 'pedestrian-paths') {
       const resp = await apiRequest('/object-photo-points/pedestrian-paths/' + SLUG);
       if (!resp.ok) throw new Error(`${layer.key}: HTTP ${resp.status}`);
@@ -497,8 +507,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
           ? `${markerStatus} · ${feature.properties?.parent_object_name || ''}`
           : (feature.properties?.object_type_name || 'Площадка');
         marker.setAttribute('aria-label', marker.title + (feature.properties?.point_no ? ' · ' + feature.properties.point_no : ''));
-        const popular = isPathPoint && feature.properties?.popular;
-        Object.assign(marker.style, { width: isPathPoint ? '13px' : '16px', height: isPathPoint ? '13px' : '16px', borderRadius: '50%', border: '2px solid white', background: markerColor, boxShadow: popular ? '0 0 0 2px #c2185b, 0 1px 5px #0009' : '0 1px 5px #0009', cursor: 'pointer', transform: 'translate(-50%, -50%)', padding: '0' });
+        Object.assign(marker.style, { width: isPathPoint ? '13px' : '16px', height: isPathPoint ? '13px' : '16px', borderRadius: '50%', border: '2px solid white', background: markerColor, boxShadow: '0 1px 5px #0009', cursor: 'pointer', transform: 'translate(-50%, -50%)', padding: '0' });
         marker.addEventListener('click', (event) => { event.stopPropagation(); showCard(item); });
         const child = new (window.saoMapApi || window.ymaps3).YMapMarker({ coordinates: feature.geometry.coordinates }, marker);
         feature._ymapFeature = child;
@@ -567,8 +576,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       legend.innerHTML = '<span><i style="background:#e07b00"></i>нет фото</span>'
         + '<span><i style="background:#1f78b4"></i>на проверке</span>'
         + '<span><i style="background:#2e9e52"></i>принято</span>'
-        + '<span><i style="background:#c2432e"></i>на доработке</span>'
-        + '<span><i style="background:#c2185b"></i>популярная</span>';
+        + '<span><i style="background:#c2432e"></i>на доработке</span>';
       box.append(legend);
     }
     box.querySelectorAll('input').forEach((input) => {
@@ -596,7 +604,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 
   /** «включено N из M» в заголовке раздела слоёв. */
   function renderLayerTotal() {
-    const inputs = [...$('layerControls').querySelectorAll('input')];
+    const inputs = [...document.querySelectorAll('#layerControls input, #metroDts:not([hidden]) input')];
     $('layerTotal').textContent = `включено ${inputs.filter((i) => i.checked).length} из ${inputs.length}`;
   }
 
@@ -1432,6 +1440,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       state.sidewalkLayer.setYardPathVisible(isPrefecture() || isDistrictEditor() || isDtsDistrictEditor());
     }
     if (state.entranceLayer) state.entranceLayer.setVisible(isPrefecture());
+    if (state.metroDts) state.metroDts.setVisible(isPrefecture());
     // Видимость фото тротуаров ограничена своим районом; правки — только префектуре.
     $('shootToggle').hidden = !isPrefecture();
     $('sidewalkAdd').hidden = !isPrefecture() || !state.sidewalkLayer;
@@ -1495,10 +1504,6 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       if (isPrefecture()) {
         await ensureLayer('peshehodnye_dorozhki');
         await ensureLayer('path_points');
-        await ensureLayer('popular_paths');
-        await ensureLayer('popular_path_points');
-        if (state.layers.popular_paths?.config.enabled) draw('popular_paths');
-        if (state.layers.popular_path_points?.config.enabled) draw('popular_path_points');
       }
       renderControls();
       $('shootLoginPass').value = '';
