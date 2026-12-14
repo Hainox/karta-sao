@@ -588,7 +588,7 @@ def build(pbf, limit, destination, odh_destination=None, kind="all"):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("pbf", type=Path)
-    cli.add_argument("--limit", type=int, default=2000, help="Длина пути от подъезда в метрах")
+    cli.add_argument("--limit", type=int, default=500, help="Максимальный путь от подъезда до метро в метрах")
     cli.add_argument("--out", type=Path, default=ROOT / "districts" / "metro-dts")
     cli.add_argument("--odh-out", type=Path, default=ROOT / "districts" / "metro-odh")
     cli.add_argument("--kind", choices=("all", "dts", "odh"), default="all")
