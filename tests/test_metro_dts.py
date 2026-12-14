@@ -51,6 +51,15 @@ def test_routing_respects_direction_limit_and_disconnected_paths():
     assert not metro.surface({"bridge": "yes"})
 
 
+def test_walk_limit_includes_door_connection_and_accepts_exactly_500_m():
+    stops = {"Станция": {1: ("1", "entrance", None), 2: ("2", "exit", None)}}
+    fwd = {3: {1: 490}, 2: {3: 490}}
+    rev = {1: {3: 490}, 3: {2: 490}}
+    starts = [(3, 10), (3, 10.01)]
+    assert list(metro.journeys(stops, starts, fwd, rev, 500)) == [
+        (0, "Станция", "to", [3, 1]), (0, "Станция", "from", [3, 2])]
+
+
 def test_transverse_or_parallel_nearby_way_is_not_a_match():
     area = box(0, 0, 20, 2)
     assert not list(metro.matches(LineString([(5, -10), (5, 15)]), area))
@@ -87,12 +96,13 @@ def test_routes_match_dts_and_end_at_real_metro_gates():
     slugs = {p.parent.name for p in (DISTRICTS / "layers").glob("*/boundary.geojson")}
     assert {p.stem for p in OUT.glob("*.geojson")} == slugs == set(stats["districts"])
     assert stats["inputPaths"] == 11944 and stats["inputEntrances"] == 10035
-    assert stats["limitM"] == 2000
+    assert stats["limitM"] == 500
     assert not stats["unassignedGates"]
     gates = {(name, g["id"]): g for name, row in stats["stations"].items() for g in row["gates"]}
     seen = set()
     for slug in slugs:
         fc = load(OUT / (slug + ".geojson"))
+        assert fc["limitM"] == stats["limitM"]
         expected = stats["districts"][slug]
         assert fc["district"] == expected["district"]
         assert len(fc["features"]) == expected["count"]
@@ -148,7 +158,7 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
     slugs = {p.parent.name for p in (DISTRICTS / "layers").glob("*/boundary.geojson")}
     assert {p.stem for p in ODH_OUT.glob("*.geojson")} == slugs == set(stats["districts"])
     assert stats["inputPaths"] == 15282 and stats["inputEntrances"] == 10035
-    assert stats["limitM"] == 2000
+    assert stats["limitM"] == 500
     assert not stats["unassignedGates"]
     assert stats["districts"]["molzhaninovskiy"]["count"] == 0
     assert stats["uniqueOdhIds"] > 0 and stats["totalLengthM"] > 0
@@ -169,9 +179,10 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
 
     gates = {(name, g["id"]): g for name, row in stats["stations"].items() for g in row["gates"]}
     seen = set()
-    aeroport_stations = set()
+    cross_district = set()
     for slug in sorted(slugs):
         fc = load(ODH_OUT / (slug + ".geojson"))
+        assert fc["limitM"] == stats["limitM"]
         expected = stats["districts"][slug]
         assert fc["district"] == expected["district"]
         assert len(fc["features"]) == expected["count"]
@@ -226,9 +237,9 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
             assert {i for link in p["links"] for i in link["lines"]} == set(range(len(lines)))
 
             for link in p["links"]:
-                if slug == "aeroport":
-                    aeroport_stations.add(link["station"])
                 gate = gates[link["station"], link["gate"]]
+                if not boundary_ll.covers(geo.Point(gate["coordinates"])):
+                    cross_district.add((slug, link["station"]))
                 assert gate["connected"] and gate["matched"] and gate["number"] == link["number"]
                 assert link["direction"] in ("to", "from")
                 assert gate["kind"] != ("exit" if link["direction"] == "to" else "entrance")
@@ -241,5 +252,5 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
                 assert any(corridor.intersection(LineString(lines[i])).length > 0.00002
                            for i in link["lines"])
     assert len(seen) == stats["total"] > 0
-    # Межрайонная маршрутизация: в Аэропорте есть подходы ОДХ к станции ЦСКА.
-    assert "ЦСКА" in aeroport_stations
+    # В пределах 500 м есть маршруты через границу Головинского района.
+    assert ("golovinskiy", "Водный стадион") in cross_district

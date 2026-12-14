@@ -78,13 +78,14 @@ test('ДТС и ОДХ — независимые переключатели, ф
   const dtsOnlyColors = await page.evaluate(() => [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))]);
   expect(dtsOnlyColors).toEqual(['#c2185b']);
 
-  // Включаем обе категории и проверяем единый фильтр по станции «ЦСКА» (есть только в ОДХ для Аэропорта).
+  // При лимите 500 м в Аэропорте остались тротуары к «Динамо», а к «ЦСКА» подходов уже нет.
   await odhToggle.check();
-  await stationSelect.selectOption({ label: 'ЦСКА' });
+  await expect(stationSelect.locator('option', { hasText: 'ЦСКА' })).toHaveCount(0);
+  await stationSelect.selectOption({ label: 'Динамо' });
   await expect(box.locator('[data-count="dts"]')).toHaveText('0');
-  const cskaOdhCount = Number(await box.locator('[data-count="odh"]').textContent());
-  expect(cskaOdhCount).toBeGreaterThan(0);
-  await expect(masterCount).toHaveText(String(cskaOdhCount));
+  const dynamoOdhCount = Number(await box.locator('[data-count="odh"]').textContent());
+  expect(dynamoOdhCount).toBeGreaterThan(0);
+  await expect(masterCount).toHaveText(String(dynamoOdhCount));
 
   // Клик по тротуару ОДХ — проверяем карточку объекта ОДХ и предпросмотр маршрута.
   await page.evaluate(() => {
@@ -98,9 +99,9 @@ test('ДТС и ОДХ — независимые переключатели, ф
   await expect(card).toContainText('Адрес');
   await expect(card).toContainText('Район');
   await expect(card).toContainText('Аэропорт');
-  await expect(card).toContainText('ЦСКА');
+  await expect(card).toContainText('Динамо');
   await expect(card).toContainText('Длина участка');
-  await card.getByRole('button', { name: /метро «ЦСКА»/ }).first().click();
+  await card.getByRole('button', { name: /метро «Динамо»/ }).first().click();
   await expect(page.locator('.metro-dts-pin')).toHaveCount(1);
   expect(await page.evaluate(() => metroFeatures.get('metro-dts-route').geometry.coordinates.length)).toBeGreaterThan(1);
 
@@ -157,6 +158,22 @@ test('Обрыв загрузки ОДХ отличается от пустог�
   expect(await page.evaluate(() => metroFeatures.size)).toBe(0);
 });
 
+test('Карта не смешивает старые тротуары на 2 км с ДТС на 500 м', async ({ page }) => {
+  await page.route('**/metro-odh/aeroport.geojson', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ json: { ...data, limitM: 2000 } });
+  }, { times: 1 });
+  await open(page, 'aeroport', 'prefecture_admin');
+  const box = page.locator('#metroDts');
+  const master = box.locator('input[data-key="metro_dts"]');
+  await expect(box.locator('> label .count')).toHaveText('—');
+  await expect(master).toBeDisabled();
+  await box.getByText('Не удалось загрузить. Повторить').click();
+  await master.check();
+  await expect(box.locator('[data-note]')).toContainText('500 м');
+});
+
 test('Все 16 районных карт загружают слой ДТС + ОДХ без ошибок и соответствуют summary.json', async ({ page }) => {
   const slugs = Object.keys(dtsSummary.districts).sort();
   expect(slugs).toHaveLength(16);
@@ -171,6 +188,7 @@ test('Все 16 районных карт загружают слой ДТС + �
     const expectedTotal = dtsSummary.districts[slug].count + odhSummary.districts[slug].count;
     await expect(box.locator('> label .count')).toHaveText(String(expectedTotal));
     await master.check();
+    await expect(box.locator('[data-note]')).toContainText('500 м');
     await expect(box.locator('[data-count="dts"]')).toHaveText(String(dtsSummary.districts[slug].count));
     await expect(box.locator('[data-count="odh"]')).toHaveText(String(odhSummary.districts[slug].count));
     const drawnCount = await page.evaluate(() => metroFeatures.size);
@@ -183,7 +201,7 @@ test('Все 16 районных карт загружают слой ДТС + �
 
 test('Мобильная вёрстка слоя ДТС + ОДХ без горизонтального переполнения (390px)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, 'koptevo', 'prefecture_admin');
+  await open(page, 'aeroport', 'prefecture_admin');
   const box = page.locator('#metroDts');
   await box.locator('input[data-key="metro_dts"]').check();
   await expect(box.locator('input[data-category="odh"]')).toBeVisible();

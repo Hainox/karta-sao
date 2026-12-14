@@ -3,6 +3,7 @@
 // Контуры и исходные атрибуты — из открытых районных слоёв «Тропинки», «Тротуары» и «Объекты ОДХ».
 window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderLayerTotal }) {
   const COLOR = { dts: '#c2185b', odh: '#00838f', route: '#1557c0' };
+  const WALK_LIMIT_M = 500;
   const root = document.getElementById('metroDts');
   const toggle = root.querySelector('input[data-key="metro_dts"]');
   const total = root.querySelector('label > .count');
@@ -245,7 +246,8 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
   }
 
   function validateDataset(result, idField) {
-    if (result.district !== district || result.type !== 'FeatureCollection' || !Array.isArray(result.features)
+    if (result.limitM !== WALK_LIMIT_M || result.district !== district
+        || result.type !== 'FeatureCollection' || !Array.isArray(result.features)
         || result.features.some(f => f.geometry?.type !== 'MultiLineString'
           || !f.properties?.[idField]
           || !f.properties?.links?.length
@@ -288,10 +290,9 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         stationSelect.add(new Option(name, name));
       }
       for (const el of filterLabels) el.hidden = !stations.size;
-      const limitM = dts.limitM || odh.limitM || 2000;
-      const distance = (limitM / 1000).toLocaleString('ru-RU') + ' км';
+      const distance = dts.limitM.toLocaleString('ru-RU') + ' м';
       note.textContent = stations.size
-        ? 'Пешком до ' + distance + '. Толщина линии отражает расчётную востребованность (число входов в здания, не замер трафика). Нажмите на линию для проверки.'
+        ? 'До ' + distance + ' пешком от подъезда до метро или обратно. Чем толще линия, тем больше подъездов связано с участком по расчёту. Нажмите на линию, чтобы увидеть маршрут.'
         : 'В пределах ' + distance + ' по пешеходной сети подходов ДТС и тротуаров ОДХ к метро не найдено.';
       datasets = { dts, odh };
       toggle.disabled = false;
