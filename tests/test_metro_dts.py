@@ -143,14 +143,18 @@ def test_odh_id_matching_handles_single_and_ambiguous_overlaps():
         ("a", "1001", box(0, 0, 100, 10)),
         ("a", "1002", box(0, 0, 100, 10)),
         ("b", "2001", box(200, 0, 300, 10)),
+        ("b", "2002", box(300, 0, 400, 10)),
     ]
     tree = geo.STRtree([poly for _, _, poly in odh_items])
-    # Однозначное попадание в один контур ОДХ.
+    # Однозначное попадание в один контур ОДХ (>=90%).
     oid, cands = metro.match_odh_id(LineString([(210, 5), (290, 5)]), odh_items, tree)
     assert oid == "2001" and cands == []
     # Перекрытие двух контуров ОДХ — фиктивный выбор одного ID запрещён.
     oid2, cands2 = metro.match_odh_id(LineString([(10, 5), (90, 5)]), odh_items, tree)
     assert oid2 is None and set(cands2) == {"1001", "1002"}
+    # Стык двух контуров ОДХ (70% / 30%, ниже порога 90%) — тоже без фиктивного выбора одного ID.
+    oid3, cands3 = metro.match_odh_id(LineString([(230, 5), (330, 5)]), odh_items, tree)
+    assert oid3 is None and cands3 == ["2001", "2002"]
 
 
 def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():

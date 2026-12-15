@@ -17,7 +17,7 @@ class YMap {
     if (child.props?.id?.startsWith('metro-dts-')) metroFeatures.set(child.props.id, child.props);
   }
   removeChild(child) { child.element?.remove(); metroFeatures.delete(child.props?.id); }
-  update() {}
+  update(options) { window.lastMapUpdate = options; }
 }
 class YMapFeature { constructor(props) { this.props = props; } }
 class YMapMarker { constructor(props, element) { this.props = props; this.element = element; } }
@@ -103,7 +103,20 @@ test('ДТС и ОДХ — независимые переключатели, ф
   await expect(card).toContainText('Длина участка');
   await card.getByRole('button', { name: /метро «Динамо»/ }).first().click();
   await expect(page.locator('.metro-dts-pin')).toHaveCount(1);
-  expect(await page.evaluate(() => metroFeatures.get('metro-dts-route').geometry.coordinates.length)).toBeGreaterThan(1);
+  const routeCheck = await page.evaluate(() => {
+    const coords = metroFeatures.get('metro-dts-route').geometry.coordinates;
+    const xs = coords.map(p => p[0]), ys = coords.map(p => p[1]);
+    const b = window.lastMapUpdate?.location?.bounds;
+    return {
+      len: coords.length,
+      padded: !!b && b[0][0] < Math.min(...xs) && b[0][1] < Math.min(...ys)
+        && b[1][0] > Math.max(...xs) && b[1][1] > Math.max(...ys),
+    };
+  });
+  expect(routeCheck.len).toBeGreaterThan(1);
+  expect(routeCheck.padded).toBe(true);
+  await expect(card).not.toContainText(/\b1 входов в здания/);
+  await expect(card).toContainText(/(\b1 вход в здание|\b[234] входа в здания|\d+ входов в здания)/);
 
   // Фильтр по станции «Аэропорт» + направлению «К метро» + карточка ДТС.
   await stationSelect.selectOption({ label: 'Аэропорт' });
@@ -208,4 +221,36 @@ test('Мобильная вёрстка слоя ДТС + ОДХ без гори
   await expect(box.locator('select[data-station]')).toBeVisible();
   await expect(box.locator('select[data-direction]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('Карточка корректно склоняет число входов в здания', async ({ page }) => {
+  const cases = [
+    [1, '1 вход в здание'],
+    [2, '2 входа в здания'],
+    [5, '5 входов в здания'],
+    [11, '11 входов в здания'],
+    [21, '21 вход в здание'],
+    [22, '22 входа в здания'],
+  ];
+  await page.route('**/metro-odh/aeroport.geojson', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    const features = cases.map(([origins], idx) => ({
+      ...data.features[0],
+      id: `metro-dts-odh-case-${idx}`,
+      properties: { ...data.features[0].properties, sidewalkId: `case-${idx}`, origins },
+    }));
+    await route.fulfill({ json: { ...data, features } });
+  });
+  await open(page, 'aeroport', 'prefecture_admin');
+  const box = page.locator('#metroDts');
+  await box.locator('input[data-key="metro_dts"]').check();
+  const card = box.locator('[data-card]');
+  for (let i = 0; i < cases.length; i++) {
+    await page.evaluate(idx => {
+      const f = [...metroFeatures.entries()].find(([id]) => id.startsWith(`metro-dts-odh-case-${idx}-`))[1];
+      f.onClick();
+    }, i);
+    await expect(card).toContainText(cases[i][1]);
+  }
 });

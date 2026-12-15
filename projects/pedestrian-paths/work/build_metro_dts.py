@@ -136,30 +136,27 @@ def masked_odh_sidewalks(sidewalks, districts, odh_items):
 def match_odh_id(geom_m, odh_items, odh_tree):
     """Установить ID связанного ОДХ по пересечению выделенного участка в EPSG:32637.
 
-    Если однозначно доминирует один полигон ОДХ (>=50% длины и ни один другой не покрывает >=50%),
-    возвращает его ID. При двусмысленном перекрытии контуров ОДХ возвращает (None, [кандидаты]).
+    Если однозначно доминирует один полигон ОДХ (>=90% длины и ни один другой не покрывает >=50%),
+    возвращает его ID. При двусмысленном перекрытии или стыке контуров ОДХ возвращает (None, [кандидаты]).
     """
     length = geom_m.length
     if length <= 0:
         return None, []
     hits = []
+    parts = []
     for idx in odh_tree.query(geom_m, predicate="intersects"):
         _, oid, poly = odh_items[idx]
         cov = geom_m.intersection(poly.buffer(0.05)).length / length
         if cov >= 0.5:
             hits.append((cov, oid))
+        if cov > 0.05:
+            parts.append((cov, oid))
     hits.sort(reverse=True)
-    if len(hits) == 1:
+    if len(hits) == 1 and hits[0][0] >= 0.9:
         return hits[0][1], []
     if len(hits) > 1:
         return None, [oid for _, oid in hits]
-    # Запасной случай: участок разбит между стыкующимися контурами ОДХ (<50% в каждом).
-    parts = []
-    for idx in odh_tree.query(geom_m, predicate="intersects"):
-        _, oid, poly = odh_items[idx]
-        cov = geom_m.intersection(poly.buffer(0.05)).length / length
-        if cov > 0.05:
-            parts.append((cov, oid))
+    # Участок разбит между стыкующимися контурами ОДХ (нет одного полигона с покрытием >=90%).
     parts.sort(reverse=True)
     return None, [oid for _, oid in parts]
 

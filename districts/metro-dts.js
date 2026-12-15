@@ -61,6 +61,18 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     return meters.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' м';
   }
 
+  function formatOrigins(count) {
+    const n = Math.abs(Math.trunc(Number(count) || 0));
+    const mod100 = n % 100;
+    const mod10 = n % 10;
+    let noun = 'входов в здания';
+    if (mod100 < 11 || mod100 > 14) {
+      if (mod10 === 1) noun = 'вход в здание';
+      else if (mod10 >= 2 && mod10 <= 4) noun = 'входа в здания';
+    }
+    return n.toLocaleString('ru-RU') + ' ' + noun;
+  }
+
   function formatDirections(links) {
     const dirs = new Set(links.map(link => link.direction));
     if (dirs.has('to') && dirs.has('from')) return 'К метро и от метро';
@@ -99,8 +111,13 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     map.addChild(marker);
     preview.push(marker);
     const x = route.map(p => p[0]), y = route.map(p => p[1]);
+    const minX = Math.min(...x), maxX = Math.max(...x);
+    const minY = Math.min(...y), maxY = Math.max(...y);
+    // Запас по краям, чтобы метка входа метро не обрезалась у границы экрана.
+    const padX = Math.max((maxX - minX) * 0.18, 0.0005);
+    const padY = Math.max((maxY - minY) * 0.18, 0.0003);
     map.update({
-      location: { bounds: [[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]] },
+      location: { bounds: [[minX - padX, minY - padY], [maxX + padX, maxY + padY]] },
       duration: 300,
     });
   }
@@ -148,7 +165,7 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         ['Станции метро', stationsList],
         ['Входы и выходы', formatGatesSummary(links)],
         ['Направления', directions],
-        ['Расчётная востребованность', p.origins.toLocaleString('ru-RU') + ' входов в здания'],
+        ['Расчётная востребованность', formatOrigins(p.origins)],
         ['Длина участка', formatMeters(lengthM)],
       ]);
     } else {
@@ -162,7 +179,7 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         ['Район', district],
         ['Станции метро', stationsList],
         ['Направления', directions],
-        ['Расчётная востребованность', p.origins.toLocaleString('ru-RU') + ' входов в здания'],
+        ['Расчётная востребованность', formatOrigins(p.origins)],
       ]);
     }
 
