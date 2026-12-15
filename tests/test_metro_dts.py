@@ -154,6 +154,21 @@ def check_no_loops(route):
     assert crossings and all(any(p.distance(geo.Point(xy)) < 1e-7 for xy in overpasses) for p in crossings)
 
 
+def test_align_link_to_polygon_centers_drifted_osm_and_prunes_stub():
+    # Прямая дорожка 40 x 2 м (ось y = 1); OSM-линия смещена к краю (y = 0.2).
+    strip = box(0, 0, 40, 2)
+    drifted = LineString([(2, 0.2), (38, 0.2)])
+    aligned = metro.align_link_to_polygon(strip, [drifted], drifted, {})
+    assert aligned
+    merged = geo.line_merge(geo.union_all(aligned))
+    smooth = metro.smooth_line_in_polygon(merged, strip)
+    assert strip.covers(smooth)
+    assert smooth.length >= 30.0
+    # Средняя координата Y должна лежать по оси дорожки (~1.0), а не на краю (0.2).
+    mid_y = smooth.interpolate(0.5, normalized=True).y
+    assert abs(mid_y - 1.0) < 0.35
+
+
 def test_routes_match_dts_and_end_at_real_metro_gates():
     stats = load(OUT / "summary.json")
     slugs = {p.parent.name for p in (DISTRICTS / "layers").glob("*/boundary.geojson")}
@@ -203,6 +218,9 @@ def test_routes_match_dts_and_end_at_real_metro_gates():
             lines = feature["geometry"]["coordinates"]
             assert lines and all(len(set(map(tuple, line))) >= 2 for line in lines)
             assert {i for link in p["links"] for i in link["lines"]} == set(range(len(lines)))
+            poly_m = metro.clean_polygon(source["geometry"])
+            corridor_r = max(4.0, 2.0 * poly_m.area / max(poly_m.length, 1e-6))
+            lines_m = [LineString([metro.TO_M(*xy) for xy in line]) for line in lines]
             for link in p["links"]:
                 gate = gates[link["station"], link["gate"]]
                 assert gate["connected"] and gate["matched"] and gate["number"] == link["number"]
@@ -212,10 +230,10 @@ def test_routes_match_dts_and_end_at_real_metro_gates():
                 route = LineString(link["route"])
                 check_no_loops(route)
                 assert geo.distance(geo.Point(gate["coordinates"]), geo.Point(route.coords[-1])) < 1e-7
-                assert 0 < LineString([metro.TO_M(*xy) for xy in route.coords]).length <= stats["limitM"] + 0.1
-                corridor = route.buffer(0.0000002)
-                assert any(corridor.intersection(LineString(lines[i])).length > 0.00002
-                           for i in link["lines"])
+                route_m = LineString([metro.TO_M(*xy) for xy in route.coords])
+                assert 0 < route_m.length <= stats["limitM"] + 0.1
+                corridor = route_m.buffer(corridor_r)
+                assert any(corridor.intersection(lines_m[i]).length >= 2.0 for i in link["lines"])
     assert len(seen) == stats["total"] > 0
 
 
@@ -338,6 +356,9 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
             assert geom_m.length >= 4.0 and abs(p["lengthM"] - geom_m.length) < 0.5
             assert abs(sum(p["branchLengths"]) - p["lengthM"]) <= 0.2 * len(p["branchLengths"]) + 0.5
             assert {i for link in p["links"] for i in link["lines"]} == set(range(len(lines)))
+            poly_m = metro.clean_polygon(source["geometry"])
+            corridor_r = max(4.0, 2.0 * poly_m.area / max(poly_m.length, 1e-6))
+            lines_m = [LineString([metro.TO_M(*xy) for xy in line]) for line in lines]
 
             for link in p["links"]:
                 gate = gates[link["station"], link["gate"]]
@@ -350,10 +371,10 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
                 route = LineString(link["route"])
                 check_no_loops(route)
                 assert geo.distance(geo.Point(gate["coordinates"]), geo.Point(route.coords[-1])) < 1e-7
-                assert 0 < LineString([metro.TO_M(*xy) for xy in route.coords]).length <= stats["limitM"] + 0.1
-                corridor = route.buffer(0.0000002)
-                assert any(corridor.intersection(LineString(lines[i])).length > 0.00002
-                           for i in link["lines"])
+                route_m = LineString([metro.TO_M(*xy) for xy in route.coords])
+                assert 0 < route_m.length <= stats["limitM"] + 0.1
+                corridor = route_m.buffer(corridor_r)
+                assert any(corridor.intersection(lines_m[i]).length >= 2.0 for i in link["lines"])
     assert len(seen) == stats["total"] > 0
     # В пределах 1 000 м есть маршруты через границу Головинского района.
     assert ("golovinskiy", "Водный стадион") in cross_district
