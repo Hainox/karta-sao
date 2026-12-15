@@ -836,17 +836,22 @@ def serialize(key, groups, coords, entries, *, prefix="metro-dts-", id_field="pa
     link_lines = [[] for _ in sorted_items]
     for members, segs in sorted(by_membership.items()):
         merged_group = geo.line_merge(geo.union_all(segs))
-        for line in geo.get_parts(merged_group):
-            if line.geom_type != "LineString" or len(set(line.coords)) < 2:
+        for raw_line in geo.get_parts(merged_group):
+            if raw_line.geom_type != "LineString" or len(set(raw_line.coords)) < 2:
                 continue
-            if area is not None:
-                line = smooth_line_in_polygon(line, area)
-            branch_idx = len(branches)
-            branches.append(to_wgs(line))
-            branch_lengths.append(round(line.length, 1))
-            geom_parts.append(line)
-            for idx in members:
-                link_lines[idx].append(branch_idx)
+            pieces = [raw_line] if raw_line.is_simple else [
+                g for g in geo.get_parts(geo.line_merge(geo.union_all([raw_line])))
+                if g.geom_type == "LineString" and len(set(g.coords)) >= 2
+            ]
+            for line in pieces:
+                if area is not None:
+                    line = smooth_line_in_polygon(line, area)
+                branch_idx = len(branches)
+                branches.append(to_wgs(line))
+                branch_lengths.append(round(line.length, 1))
+                geom_parts.append(line)
+                for idx in members:
+                    link_lines[idx].append(branch_idx)
 
     evidence = []
     for idx, ((name, direction, gate), item) in enumerate(sorted_items):
