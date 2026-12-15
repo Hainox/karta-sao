@@ -72,6 +72,7 @@
         this.container = container; this.props = props;
         this.features = new Map(); this.children = new Set(); this.listeners = new Set(); this.seq = 0;
         this.dirtyBase = true; this.dirtyLines = true;
+        this.cartoPending = Boolean(carto);
         this.impl = new gl.Map({
           container, center: props.location?.center ?? [37.5,55.84],
           zoom: (props.location?.zoom ?? 13) - 1, maxZoom: 21,
@@ -172,6 +173,7 @@
       }
       startCartoStyle(style, variant) {
         this.clearCartoAttempt();
+        this.cartoPending = false;
         this.cartoActive = true; this.cartoFailures = 0;
         this.cartoVariant = variant; this.cartoReady = false;
         this.cartoStyleReady = () => {
@@ -202,13 +204,14 @@
       }
       useLocal() {
         this.clearCartoAttempt();
-        const wasActive = this.cartoActive;
+        const needReload = this.cartoActive || this.cartoPending;
         this.cartoActive = false;
+        this.cartoPending = false;
         this.cartoReady = false;
         this.status.textContent = 'MapLibre / SAO';
         window.saoMapBasemap = 'local';
         window.saoMapStyle = 'local';
-        if (wasActive) this.impl.setStyle(localStyle(), { diff: false });
+        if (needReload) this.impl.setStyle(localStyle(), { diff: false });
       }
       get zoom() { return this.impl.getZoom() + 1; }
       getContainer() { return this.container; }
@@ -217,7 +220,7 @@
       setup() {
         const m = this.impl;
         const slug = location.pathname.split('/').pop().replace(/\.html$/, '');
-        if (!this.cartoActive && /^[a-z-]+$/.test(slug)) {
+        if (!this.cartoActive && !this.cartoPending && /^[a-z-]+$/.test(slug)) {
           for (const [key, color, width] of [['yards','#dfe7dc',1],['odh','#c2cdd1',2],['driveways','#aebfc2',1.8],['sidewalks','#d0d5d3',1],['paths','#bcc9bf',1]]) {
             const id = 'reserve-' + key;
             m.addSource(id, { type: 'geojson', data: new URL('layers/' + slug + '/' + key + '.geojson', base).href });

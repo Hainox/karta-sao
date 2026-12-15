@@ -214,43 +214,60 @@ def osm_nodes(pbf, outline, limit):
             buildings.add(n.id)
 
     # Связь со станцией устанавливает stop_area, а не ближайший центр станции.
+    # За тот же проход собираем way IDs мультиполигонов зданий для фильтрации фасадов.
     stops = defaultdict(dict)
-    areas = osm.FileProcessor(str(pbf), osm.osm.RELATION).with_filter(
-        osm.filter.TagFilter(("public_transport", "stop_area")))
-    for area in areas:
-        ids = {m.ref for m in area.members if m.type == "n"}
-        for station in ids.intersection(stations):
-            for entry in ids.intersection(entries):
-                stops[stations[station]][entry] = entries[entry]
+    building_ways = set()
+    rels = osm.FileProcessor(str(pbf), osm.osm.RELATION)
+    for rel in rels:
+        tags = rel.tags
+        if tags.get("public_transport") == "stop_area":
+            ids = {m.ref for m in rel.members if m.type == "n"}
+            for station in ids.intersection(stations):
+                for entry in ids.intersection(entries):
+                    stops[stations[station]][entry] = entries[entry]
+        elif tags.get("type") == "multipolygon" and "building" in tags:
+            for m in rel.members:
+                if m.type == "w":
+                    building_ways.add(m.ref)
     if not stops:
         raise ValueError("В PBF нет входов станций Московского метрополитена")
-    return entries, stops, blocked, buildings
+    return entries, stops, blocked, buildings, building_ways
 
 
 def network(pbf, outline, limit):
     import osmium as osm
 
-    entries, stops, blocked, buildings = osm_nodes(pbf, outline, limit)
+    entries, stops, blocked, buildings, building_ways = osm_nodes(pbf, outline, limit)
     entry_tree = geo.STRtree([entry[2] for entry in entries.values()])
     x0, y0, x1, y1 = geo.transform(outline.buffer(limit + 250), TO_LL, interleaved=False).bounds
     forward, reverse = defaultdict(dict), defaultdict(dict)
     indoor_fwd, indoor_rev = defaultdict(dict), defaultdict(dict)
     coords, ground, on_foot, on_foot_odh, walls, facades = {}, set(), set(), set(), [], []
     ways = osm.FileProcessor(str(pbf)).with_locations().with_filter(
-        osm.filter.EntityFilter(osm.osm.WAY)).with_filter(osm.filter.KeyFilter("highway", "barrier", "building"))
+        osm.filter.EntityFilter(osm.osm.WAY))
     for way in ways:
         if len(way.nodes) < 2:
+            continue
+        is_mp_building = way.id in building_ways
+        if not is_mp_building and not any(k in way.tags for k in ("highway", "barrier", "building", "railway")):
             continue
         if not any(n.location.valid() and x0 <= n.lon <= x1 and y0 <= n.lat <= y1 for n in way.nodes):
             continue
         t = dict(way.tags)
-        hard_barrier = (t.get("barrier") in {"fence", "wall", "retaining_wall", "hedge"}
-                        or t.get("highway") in {"motorway", "trunk", "primary", "secondary", "tertiary"}
-                        or "building" in t)
+        is_building = "building" in t or is_mp_building
+        hard_barrier = (
+            t.get("barrier") in {"fence", "wall", "retaining_wall", "hedge"}
+            or t.get("highway") in {
+                "motorway", "trunk", "primary", "secondary", "tertiary",
+                "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link",
+            }
+            or t.get("railway") in {"rail", "light_rail"}
+            or is_building
+        )
         if hard_barrier and surface(t):
             points = [TO_M(n.lon, n.lat) for n in way.nodes if n.location.valid()]
             if len(points) > 1:
-                (facades if "building" in t else walls).append(LineString(points))
+                (facades if is_building else walls).append(LineString(points))
         indoor = t.get("indoor") == "yes"
         if indoor:
             near_gate = any(n.ref in entries for n in way.nodes) or any(
@@ -334,7 +351,13 @@ def origins(doors, buildings, coords, ground, obstacles, outline, forward, rever
     tree = geo.STRtree(geo.linestrings([[coords[a], coords[b]] for a, b in edges]))
     splits = defaultdict(dict)
     starts = []
+    seen_doors = set()
     for door in doors:
+        # Исключаем точные дубли координат в entrances.geojson, чтобы не удваивать origins.
+        coord_key = (round(door.x, 3), round(door.y, 3))
+        if coord_key in seen_doors:
+            continue
+        seen_doors.add(coord_key)
         nearby = tree.query(door, predicate="dwithin", distance=SNAP_M)
         for d, j in sorted((door.distance(tree.geometries[j]), j) for j in nearby):
             edge = tree.geometries[j]
@@ -363,7 +386,9 @@ def origins(doors, buildings, coords, ground, obstacles, outline, forward, rever
                 continue
             del forward[a][b], reverse[b][a]
             for i, j in pairwise(order):
-                forward[i][j] = reverse[j][i] = math.dist(coords[i], coords[j])
+                w = math.dist(coords[i], coords[j])
+                forward.setdefault(i, {})[j] = w
+                reverse.setdefault(j, {})[i] = w
         if (u, v) in on_foot:
             on_foot.remove((u, v))
             on_foot.update(tuple(sorted(pair)) for pair in pairwise(chain))

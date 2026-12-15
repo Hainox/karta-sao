@@ -131,6 +131,9 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
       location: { bounds, duration: 300 },
       duration: 300,
     });
+    if (window.matchMedia?.('(max-width: 820px)')?.matches) {
+      document.getElementById('map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   function appendFacts(parent, rows) {
@@ -308,7 +311,7 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
   }
 
   async function fetchJson(url, signal) {
-    const response = await fetch(url, { cache: 'no-store', signal });
+    const response = await fetch(url, { cache: 'no-cache', signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return response.json();
   }

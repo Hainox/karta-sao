@@ -87,6 +87,20 @@ def test_connect_indoor_vestibules_joins_multi_segment_gate_and_excludes_unrelat
     assert 10 not in fwd and 11 not in fwd
 
 
+def test_origins_deduplicates_exact_duplicate_door_coordinates():
+    doors = [geo.Point(5.0, 1.0), geo.Point(5.0, 1.0), geo.Point(15.0, 1.0)]
+    coords = {1: (0.0, 0.0), 2: (20.0, 0.0)}
+    ground = {(1, 2)}
+    fwd, rev = {1: {2: 20.0}, 2: {1: 20.0}}, {2: {1: 20.0}, 1: {2: 20.0}}
+    on_foot = {(1, 2)}
+    empty_tree = geo.STRtree([])
+    starts, registered = metro.origins(
+        doors, set(), coords, ground, (empty_tree, empty_tree), box(-10, -10, 30, 10),
+        fwd, rev, on_foot,
+    )
+    assert registered == 2 and len(starts) == 2
+
+
 def test_serialize_splits_overlapping_branches_into_disjoint_segments():
     coords = {1: (400000.0, 6180000.0), 2: (400100.0, 6180000.0)}
     entries = {10: ("1", None, None), 20: ("2", None, None)}

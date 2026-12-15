@@ -130,25 +130,25 @@ test('сводка новой оцифровки считает закрытые
         { point_id: '3', district: 'Савёловский', kind: 'sp', state: 'accepted' },
         { point_id: '4', district: 'Савеловский', kind: 'dp', state: 'rework' },
         { point_id: '5', district: 'Савеловский', kind: 'dp', state: 'work' },
-      ], photos: [{ point_id: '1' }, { point_id: '1' }] } });
+      ], maf: [], photos: [{ point_id: '1' }, { point_id: '1' }] } });
     } else return false;
     return true;
   });
   await page.goto('http://127.0.0.1:8766/dp-sp-review/');
   await page.locator('#district').selectOption('Аэропорт');
   await page.getByRole('button', { name: 'Сводка по оцифровке' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Сводка по оцифровке ДП и СП' });
+  const dialog = page.getByRole('dialog', { name: 'Сводка по оцифровке ДП, СП и МАФ' });
   await expect(dialog.getByText('24.11.2026', { exact: false })).toBeVisible();
   const total = dialog.getByRole('row', { name: /^Итого по САО/ });
   await expect(total.getByRole('cell')).toHaveText(['5', '2', '1', '1', '1', '40 %']);
   await expect(dialog.getByRole('row', { name: /^Савеловский/ }).getByRole('cell')).toHaveText(['3', '1', '0', '1', '1', '33,33 %']);
   await expect(dialog.getByRole('row', { name: /^Сокол/ }).getByRole('cell')).toHaveText(['0', '0', '0', '0', '0', '—']);
-  await dialog.getByLabel('Вид площадки в сводке').selectOption('sp');
+  await dialog.getByLabel('Раздел сводки').selectOption('sp');
   await expect(total.getByRole('cell')).toHaveText(['2', '1', '1', '0', '0', '50 %']);
   const downloaded = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Скачать Excel' }).click();
   const file = await downloaded;
-  expect(file.suggestedFilename()).toBe('Сводка_оцифровки_ДП_СП_САО_2026-11-24.xlsx');
+  expect(file.suggestedFilename()).toBe('Сводка_оцифровки_ДП_СП_МАФ_САО_2026-11-24.xlsx');
   expect(await file.failure()).toBeNull();
   await dialog.getByRole('button', { name: 'Закрыть' }).click();
   await expect(dialog).toBeHidden();
