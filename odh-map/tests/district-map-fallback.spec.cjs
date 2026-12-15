@@ -66,3 +66,98 @@ for (const width of [390,1280]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('fallback MapLibre renders metro-dts + odh lines, cards, routes, and cleans up on Escape/logout', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('https://api-maps.yandex.ru/**', r => r.abort());
+  await page.route('https://obhod-sao.ru/**', r => r.fulfill({ json: { points: [], objects: [], sites: [], districts: [], features: [] }, headers: cors }));
+  await page.route('**/basemap/carto.json', r => r.fulfill({ status: 404 }));
+  await page.addInitScript(() => {
+    sessionStorage.setItem('sao-photo-user', JSON.stringify({ role: 'prefecture_admin', district: 'Аэропорт' }));
+    sessionStorage.setItem('sao-photo-token', 'fixture');
+    window.__capturedFallbackMaps = [];
+    let apiValue;
+    Object.defineProperty(window, 'saoMapApi', {
+      configurable: true,
+      get() { return apiValue; },
+      set(v) {
+        if (v?.YMap && !v.__wrapped) {
+          const OrigYMap = v.YMap;
+          v.YMap = class extends OrigYMap {
+            constructor(...args) {
+              super(...args);
+              window.__capturedFallbackMaps.push(this);
+            }
+          };
+          v.__wrapped = true;
+        }
+        apiValue = v;
+      },
+    });
+  });
+  await page.goto(origin + '/districts/aeroport.html?map=local', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Загружено объектов');
+
+  const box = page.locator('#metroDts');
+  const master = box.locator('input[data-key="metro_dts"]');
+  const card = box.locator('[data-card]');
+  await expect(master).toBeEnabled();
+  await master.check();
+  await box.locator('select[data-station]').selectOption({ label: 'Динамо' });
+  await expect(box.locator('[data-count="odh"]')).not.toHaveText('0');
+
+  // Включаем полигональный слой «Дворовые территории» после metro-dts: sao-line должен остаться выше.
+  const yardsCheckbox = page.locator('#layerControls input[data-key="yards"]');
+  if (await yardsCheckbox.count()) await yardsCheckbox.check();
+
+  // Ждём отрисовки отдельного источника sao-lines и проверяем порядок слоёв.
+  await expect.poll(async () => page.evaluate(() => {
+    const m = window.__capturedFallbackMaps?.[0];
+    if (!m?.impl) return null;
+    const layers = m.impl.getStyle().layers.map(l => l.id);
+    const src = m.impl.getSource('sao-lines');
+    const count = src?._data?.features?.length || 0;
+    return {
+      ok: layers.indexOf('sao-line') > layers.indexOf('sao-polygon-line') && layers.indexOf('sao-polygon-line') > layers.indexOf('sao-fill'),
+      count,
+    };
+  })).toEqual(expect.objectContaining({ ok: true }));
+
+  const lineCount = await page.evaluate(() => window.__capturedFallbackMaps[0].impl.getSource('sao-lines')._data.features.length);
+  expect(lineCount).toBeGreaterThan(0);
+
+  // Наводим карту на первую линию sao-lines и кликаем со смещением +2px (проверка ±6px hit-box).
+  const screenPt = await page.evaluate(() => {
+    const m = window.__capturedFallbackMaps[0];
+    const feat = m.impl.getSource('sao-lines')._data.features[0];
+    const coords = feat.geometry.coordinates;
+    const mid = coords[Math.floor(coords.length / 2)];
+    m.impl.jumpTo({ center: mid, zoom: 17 });
+    return new Promise(resolve => {
+      m.impl.once('idle', () => {
+        const pt = m.impl.project(mid);
+        const rect = m.impl.getCanvas().getBoundingClientRect();
+        resolve({ x: rect.left + pt.x + 2, y: rect.top + pt.y + 2 });
+      });
+    });
+  });
+  await page.mouse.click(screenPt.x, screenPt.y);
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('Тротуар ОДХ · ');
+  await card.getByRole('button', { name: /метро «Динамо»/ }).first().click();
+  await expect(page.locator('.metro-dts-pin')).toHaveCount(1);
+
+  // Escape закрывает карточку и метку маршрута.
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await expect(page.locator('.metro-dts-pin')).toHaveCount(0);
+
+  // Выход скрывает слой и очищает sao-lines.
+  await page.locator('#shootLogin').click();
+  await expect(box).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.__capturedFallbackMaps[0].impl.getSource('sao-lines')._data.features.length)).toBe(0);
+  expect(errors).toEqual([]);
+});

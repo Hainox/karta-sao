@@ -40,7 +40,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 #metroDts .metro-dts-subs{display:flex;flex-direction:column;gap:5px;margin:6px 0 0 14px;padding-left:10px;border-left:2px solid var(--line)}
 #metroDts .metro-dts-sub{margin-top:0;padding:6px 9px}
 #metroDts .metro-dts-sub .label{font-size:13px}
-#metroDts .metro-dts-filter{display:block;margin-top:8px;font-size:12px;font-weight:700;color:var(--muted)}
+#metroDts .metro-dts-filter{display:block;margin-top:8px;font-size:12px;font-weight:700;color:var(--hud-muted)}
 #metroDts [data-card]{margin-top:10px;padding:12px;background:var(--accent-soft);border-radius:12px;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere}
 #metroDts [data-card] div{margin-top:5px}
 #metroDts .metro-dts-facts{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:4px 8px;margin:8px 0 6px;font-size:12.5px}
@@ -174,10 +174,10 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 .card .sw-tools input{width:64px;min-height:30px;padding:2px 6px;border:1px solid #8a979c;border-radius:8px;font:inherit}
 @media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#map{height:calc(100vh - 300px);min-height:420px}}
 </style>
-<script src="map-fallback.js?v=20261208-5"></script>
+<script src="map-fallback.js?v=20261215-1km"></script>
 <script>window.ymaps3Ready = window.loadSaoDistrictMap('https://api-maps.yandex.ru/v3/?apikey=6b197a0e-9109-4624-9520-954a47c26dda&lang=ru_RU');</script>
 <link rel="stylesheet" href="../atlas-brand.css?v=20261021">
-<link rel="stylesheet" href="../atlas-hud.css?v=20261029b">
+<link rel="stylesheet" href="../atlas-hud.css?v=20261215-1km">
 <link rel="stylesheet" href="point-popover.css?v=20261203-rework-comment">
 <link rel="stylesheet" href="park-digitization-layer.css?v=1">
 </head>
@@ -199,7 +199,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
             <span class="swatch" style="background:linear-gradient(135deg,#c2185b 50%,#00838f 50%)"></span>
             <span class="label">Наибольшая проходимость ДТС</span><span class="count">…</span>
           </label>
-          <button type="button" class="hud-btn" hidden>Не удалось загрузить. Повторить</button>
+          <button type="button" class="hud-btn" data-retry hidden>Не удалось загрузить. Повторить</button>
           <div data-panel hidden>
             <div class="metro-dts-subs">
               <label class="layer-row metro-dts-sub"><input type="checkbox" data-category="dts" checked>
@@ -281,7 +281,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 <script src="park-digitization-layer.js?v=20261208-fallback3"></script>
 <script src="sidewalk-shoot-layer.js?v=20261208-fallback3"></script>
 <script src="entrance-ref-layer.js?v=20261208-fallback3"></script>
-<script src="metro-dts.js?v=20261214-500m"></script>
+<script src="metro-dts.js?v=20261215-1km"></script>
 <script>
 (() => {
   const SLUG = 'vostochnoe-degunino';
@@ -384,6 +384,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
         : '<p class="pin-note">Подробностей в таблице нет.</p>';
       return;
     }
+    state.metroDts?.clearSelection?.();
     $('objectCard').innerHTML = `<h2>${escapeHtml(title)}</h2>${rows || '<div>Подробностей в реестре нет.</div>'}`;
     $('objectCard').className = 'card open';
   }
@@ -444,7 +445,8 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       exitOtherEditing: () => { if (state.shootMode) setShootMode(false); state.editor?.clear(); },
     });
     state.metroDts = window.initMetroDts?.({ map: state.map, slug: SLUG, district: DISTRICT,
-      paths: () => state.layers.paths?.features, sidewalks: () => state.layers.sidewalks?.features, renderLayerTotal });
+      paths: () => state.layers.paths?.features, sidewalks: () => state.layers.sidewalks?.features,
+      renderLayerTotal, isPicking: () => state.shootMode || Boolean(state.sidewalkLayer?.isParkPicking?.()) });
     state.entranceLayer = window.initEntranceRefLayer({ map: state.map, slug: SLUG, escapeHtml, centerSelection, popover: state.popover });
     await loadPhotoPoints();
     renderShootMarkers();
@@ -1467,6 +1469,19 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
     }
     if (state.entranceLayer) state.entranceLayer.setVisible(isPrefecture());
     if (state.metroDts) state.metroDts.setVisible(isPrefecture());
+    if (!isPrefecture()) {
+      let changed = false;
+      for (const layer of LAYERS) {
+        if (!layer.prefectureOnly) continue;
+        layer.enabled = false;
+        if (state.layers[layer.key]) {
+          undraw(layer.key);
+          delete state.layers[layer.key];
+          changed = true;
+        }
+      }
+      if (changed) renderControls();
+    }
     // Видимость фото тротуаров ограничена своим районом; правки — только префектуре.
     $('shootToggle').hidden = !isPrefecture();
     $('sidewalkAdd').hidden = !isPrefecture() || !state.sidewalkLayer;
@@ -1618,6 +1633,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       if (state.picking) { state.picking = null; clearPreview(); }
       if (state.shootMode) setShootMode(false);
       state.editor?.clear();
+      state.metroDts?.clearSelection?.();
       $('card').className = 'card';
     }
   });

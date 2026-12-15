@@ -5,6 +5,7 @@ on:
     paths:
       - 'odh-map/**'
       - 'districts/**'
+      - 'work/district_page_template.html'
       - 'object-maps/**'
       - 'review-cabinet/**'
       - 'index.html'
@@ -16,6 +17,7 @@ on:
     paths:
       - 'odh-map/**'
       - 'districts/**'
+      - 'work/district_page_template.html'
       - 'object-maps/**'
       - 'review-cabinet/**'
       - 'index.html'

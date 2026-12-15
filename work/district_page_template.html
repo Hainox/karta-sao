@@ -40,7 +40,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 #metroDts .metro-dts-subs{display:flex;flex-direction:column;gap:5px;margin:6px 0 0 14px;padding-left:10px;border-left:2px solid var(--line)}
 #metroDts .metro-dts-sub{margin-top:0;padding:6px 9px}
 #metroDts .metro-dts-sub .label{font-size:13px}
-#metroDts .metro-dts-filter{display:block;margin-top:8px;font-size:12px;font-weight:700;color:var(--muted)}
+#metroDts .metro-dts-filter{display:block;margin-top:8px;font-size:12px;font-weight:700;color:var(--hud-muted)}
 #metroDts [data-card]{margin-top:10px;padding:12px;background:var(--accent-soft);border-radius:12px;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere}
 #metroDts [data-card] div{margin-top:5px}
 #metroDts .metro-dts-facts{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:4px 8px;margin:8px 0 6px;font-size:12.5px}
@@ -53,6 +53,8 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 .layer-row .label{flex:1;font-size:14px;font-weight:700}
 .layer-row .count{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .layer-row.off .label{color:var(--muted);font-weight:400}
+.path-point-legend{display:flex;flex-wrap:wrap;gap:8px 12px;margin:8px 2px 0;font-size:11px;color:var(--muted)}
+.path-point-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
 .shoot-login{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;animation:hud-reveal .24s cubic-bezier(.2,.7,.2,1)}
 .shoot-login[hidden]{display:none}
 .shoot-login .row .hud-btn{flex:1}
@@ -172,10 +174,10 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 .card .sw-tools input{width:64px;min-height:30px;padding:2px 6px;border:1px solid #8a979c;border-radius:8px;font:inherit}
 @media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#map{height:calc(100vh - 300px);min-height:420px}}
 </style>
-<script src="map-fallback.js?v=20261208-5"></script>
+<script src="map-fallback.js?v=20261215-1km"></script>
 <script>window.ymaps3Ready = window.loadSaoDistrictMap('https://api-maps.yandex.ru/v3/?apikey=6b197a0e-9109-4624-9520-954a47c26dda&lang=ru_RU');</script>
 <link rel="stylesheet" href="../atlas-brand.css?v=20261021">
-<link rel="stylesheet" href="../atlas-hud.css?v=20261029b">
+<link rel="stylesheet" href="../atlas-hud.css?v=20261215-1km">
 <link rel="stylesheet" href="point-popover.css?v=20261203-rework-comment">
 <link rel="stylesheet" href="park-digitization-layer.css?v=1">
 </head>
@@ -197,7 +199,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
             <span class="swatch" style="background:linear-gradient(135deg,#c2185b 50%,#00838f 50%)"></span>
             <span class="label">Наибольшая проходимость ДТС</span><span class="count">…</span>
           </label>
-          <button type="button" class="hud-btn" hidden>Не удалось загрузить. Повторить</button>
+          <button type="button" class="hud-btn" data-retry hidden>Не удалось загрузить. Повторить</button>
           <div data-panel hidden>
             <div class="metro-dts-subs">
               <label class="layer-row metro-dts-sub"><input type="checkbox" data-category="dts" checked>
@@ -279,7 +281,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 <script src="park-digitization-layer.js?v=20261208-fallback3"></script>
 <script src="sidewalk-shoot-layer.js?v=20261208-fallback3"></script>
 <script src="entrance-ref-layer.js?v=20261208-fallback3"></script>
-<script src="metro-dts.js?v=20261214-500m"></script>
+<script src="metro-dts.js?v=20261215-1km"></script>
 <script>
 (() => {
   const SLUG = '{{SLUG}}';
@@ -304,7 +306,11 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
     { key: 'sidewalks', label: 'Тротуары',            color: '#b3a2c7', enabled: false },
     { key: 'driveways', label: 'Проезды',             color: '#7f6a5d', enabled: false },
     { key: 'odh',       label: 'Объекты ОДХ',         color: '#5f7f95', enabled: false },
+    { key: 'peshehodnye_dorozhki', label: 'Пешеходные дорожки · АСУ ОДС', color: '#2a6a2a', enabled: false, prefectureOnly: true, load: 'pedestrian-paths' },
+    { key: 'path_points', label: 'Точки съёмки · дорожки', color: '#e07b00', enabled: false, prefectureOnly: true, load: 'path-points' },
   ];
+  const PATH_POINT_COLORS = { empty: '#e07b00', pending: '#1f78b4', accepted: '#2e9e52', rework: '#c2432e' };
+  const PATH_POINT_LABELS = { empty: 'Нет фото', pending: 'На проверке', accepted: 'Принято', rework: 'На доработке' };
   const state = { map: null, layers: {}, shootMode: false, shootLayerOn: false, picking: null, points: [], serverOk: false, photoUser: readUser(), photoAngles: new Map(), activePhoto: null };
   const $ = (id) => document.getElementById(id);
   const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
@@ -352,6 +358,21 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
     ].filter(([, v]) => v != null && v !== '').map(([k, v]) => `<div><strong>${k}:</strong> ${escapeHtml(v)}</div>`).join('');
     const title = p.object_type_name || p.district || 'Объект';
     const geometry = item.feature?.geometry || item.geometry;
+    if (geometry?.type === 'Point' && item.layerKey === 'path_points') {
+      const status = p.status_label || 'Нет фото';
+      state.popover.open({ coordinates: geometry.coordinates, kind: 'path',
+        title: p.parent_object_name || 'Точка съёмки', subtitle: (p.point_no || '') + ' · ' + status });
+      const facts = [
+        ['Статус', status],
+        ['Номер точки', p.point_no],
+        ['Длина трассы, м', p.route_m != null ? Number(p.route_m).toLocaleString('ru-RU') : null],
+        ['Площадь, м²', p.area != null ? Number(p.area).toLocaleString('ru-RU') : null],
+        ['Точка вдоль трассы', p.ordinal],
+        ['ID дорожки', p.path_id],
+      ].filter(([, v]) => v != null && v !== '');
+      $('card').innerHTML = `<dl class="pin-facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
+      return;
+    }
     // Точка (площадка из таблицы) открывается окном у самой точки, площадные объекты — в левом меню.
     if (geometry?.type === 'Point' && state.popover) {
       state.popover.open({ coordinates: geometry.coordinates, kind: item.layerKey === 'sp_table' ? 'sp' : 'dp',
@@ -363,6 +384,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
         : '<p class="pin-note">Подробностей в таблице нет.</p>';
       return;
     }
+    state.metroDts?.clearSelection?.();
     $('objectCard').innerHTML = `<h2>${escapeHtml(title)}</h2>${rows || '<div>Подробностей в реестре нет.</div>'}`;
     $('objectCard').className = 'card open';
   }
@@ -394,11 +416,9 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
     applyArrowScale(state.map.zoom);
     let total = 0;
     for (const layer of LAYERS) {
+      if (layer.prefectureOnly && !isPrefecture()) continue;
       try {
-        const resp = await fetch(`layers/${SLUG}/${layer.key}.geojson`, { cache: 'no-store' });
-        if (!resp.ok) throw new Error(`${layer.key}: HTTP ${resp.status}`);
-        const data = await resp.json();
-        const features = data.features || [];
+        const features = await loadLayerData(layer);
         state.layers[layer.key] = { config: layer, features, drawn: false };
         total += features.length;
         if (layer.enabled) draw(layer.key);
@@ -425,7 +445,8 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       exitOtherEditing: () => { if (state.shootMode) setShootMode(false); state.editor?.clear(); },
     });
     state.metroDts = window.initMetroDts?.({ map: state.map, slug: SLUG, district: DISTRICT,
-      paths: () => state.layers.paths?.features, sidewalks: () => state.layers.sidewalks?.features, renderLayerTotal });
+      paths: () => state.layers.paths?.features, sidewalks: () => state.layers.sidewalks?.features,
+      renderLayerTotal, isPicking: () => state.shootMode || Boolean(state.sidewalkLayer?.isParkPicking?.()) });
     state.entranceLayer = window.initEntranceRefLayer({ map: state.map, slug: SLUG, escapeHtml, centerSelection, popover: state.popover });
     await loadPhotoPoints();
     renderShootMarkers();
@@ -445,6 +466,55 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
         $('status').textContent = 'Не удалось открыть площадку по ссылке: ' + error.message;
       }
     }
+    if (focusPathFromQuery()) {
+      $('status').textContent = 'Открыта пешеходная дорожка по ссылке из кабинета приёмки.';
+    }
+  }
+
+  /** Загружает данные слоя: статику, полигоны дорожек или точки съёмки. */
+  async function loadLayerData(layer) {
+    if (layer.load === 'path-points') {
+      const resp = await apiRequest('/object-photo-points/pedestrian-paths/shoot-points?district=' + encodeURIComponent(DISTRICT));
+      if (!resp.ok) throw new Error(`${layer.key}: HTTP ${resp.status}`);
+      const data = await resp.json();
+      return (data.points || []).map((point) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [Number(point.longitude), Number(point.latitude)] },
+        properties: {
+          ...point,
+          kind: 'path',
+          status_label: PATH_POINT_LABELS[point.photo_state] || 'Нет фото',
+          color: PATH_POINT_COLORS[point.photo_state] || layer.color,
+          object_type_name: 'Пешеходная дорожка',
+          parent_object_name: point.address || '',
+          source_id: point.point_no,
+          source: 'АСУ ОДС',
+        },
+      })).filter((feature) => feature.geometry.coordinates.every(Number.isFinite));
+    }
+    if (layer.load === 'pedestrian-paths') {
+      const resp = await apiRequest('/object-photo-points/pedestrian-paths/' + SLUG);
+      if (!resp.ok) throw new Error(`${layer.key}: HTTP ${resp.status}`);
+      const data = await resp.json();
+      return data.features || [];
+    }
+    const resp = await fetch(`layers/${SLUG}/${layer.key}.geojson`, { cache: 'no-store' });
+    if (!resp.ok) throw new Error(`${layer.key}: HTTP ${resp.status}`);
+    const data = await resp.json();
+    return data.features || [];
+  }
+
+  /** Догружает слой по требованию: файл префектуры не качается остальным. */
+  async function ensureLayer(key) {
+    if (state.layers[key]) return state.layers[key];
+    const layer = LAYERS.find((item) => item.key === key);
+    if (!layer) return null;
+    try {
+      state.layers[key] = { config: layer, features: await loadLayerData(layer), drawn: false };
+    } catch (error) {
+      state.layers[key] = { config: layer, features: [], drawn: false, error: error.message };
+    }
+    return state.layers[key];
   }
 
   function draw(key) {
@@ -458,9 +528,14 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       if (feature.geometry?.type === 'Point') {
         const marker = document.createElement('button');
         marker.type = 'button';
-        marker.title = feature.properties?.object_type_name || 'Площадка';
-        marker.setAttribute('aria-label', marker.title + ': ' + (feature.properties?.parent_object_name || ''));
-        Object.assign(marker.style, { width: '16px', height: '16px', borderRadius: '50%', border: '2px solid white', background: cfg.color, boxShadow: '0 1px 5px #0009', cursor: 'pointer', transform: 'translate(-50%, -50%)', padding: '0' });
+        const isPathPoint = feature.properties?.kind === 'path';
+        const markerColor = feature.properties?.color || cfg.color;
+        const markerStatus = feature.properties?.status_label;
+        marker.title = markerStatus
+          ? `${markerStatus} · ${feature.properties?.parent_object_name || ''}`
+          : (feature.properties?.object_type_name || 'Площадка');
+        marker.setAttribute('aria-label', marker.title + (feature.properties?.point_no ? ' · ' + feature.properties.point_no : ''));
+        Object.assign(marker.style, { width: isPathPoint ? '13px' : '16px', height: isPathPoint ? '13px' : '16px', borderRadius: '50%', border: '2px solid white', background: markerColor, boxShadow: '0 1px 5px #0009', cursor: 'pointer', transform: 'translate(-50%, -50%)', padding: '0' });
         marker.addEventListener('click', (event) => { event.stopPropagation(); showCard(item); });
         const child = new (window.saoMapApi || window.ymaps3).YMapMarker({ coordinates: feature.geometry.coordinates }, marker);
         feature._ymapFeature = child;
@@ -512,7 +587,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 
   function renderControls() {
     const box = $('layerControls');
-    box.innerHTML = LAYERS.filter(layer => !['dp_table', 'sp_table'].includes(layer.key)).map((layer) => {
+    box.innerHTML = LAYERS.filter(layer => !['dp_table', 'sp_table'].includes(layer.key) && (!layer.prefectureOnly || isPrefecture())).map((layer) => {
       const entry = state.layers[layer.key];
       const count = entry ? entry.features.length : 0;
       const off = !layer.enabled;
@@ -523,11 +598,20 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
         <span class="count">${count.toLocaleString('ru-RU')}</span>
       </label>`;
     }).join('');
+    if (state.layers.path_points) {
+      const legend = document.createElement('div');
+      legend.className = 'path-point-legend';
+      legend.innerHTML = '<span><i style="background:#e07b00"></i>нет фото</span>'
+        + '<span><i style="background:#1f78b4"></i>на проверке</span>'
+        + '<span><i style="background:#2e9e52"></i>принято</span>'
+        + '<span><i style="background:#c2432e"></i>на доработке</span>';
+      box.append(legend);
+    }
     box.querySelectorAll('input').forEach((input) => {
       input.addEventListener('change', async () => {
         const layer = LAYERS.find((l) => l.key === input.dataset.key);
         layer.enabled = input.checked;
-        if (layer.enabled) draw(layer.key); else undraw(layer.key);
+        if (layer.enabled) { await ensureLayer(layer.key); draw(layer.key); } else undraw(layer.key);
         if (layer.key === 'dp' || layer.key === 'sp') {
           const fallback = layer.key + '_table';
           if (!layer.enabled) undraw(fallback);
@@ -550,6 +634,37 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
   function renderLayerTotal() {
     const inputs = [...document.querySelectorAll('#layerControls input, #metroDts:not([hidden]) input[data-key="metro_dts"]')];
     $('layerTotal').textContent = `включено ${inputs.filter((i) => i.checked).length} из ${inputs.length}`;
+  }
+
+  // Ссылка из кабинета приёмки: ?path=<id дорожки>&point=<id точки> — включаем
+  // слой дорожек и слой точек, показываем полигон и саму точку съёмки.
+  // Работает только у префектуры: остальным эти слои не отдаются.
+  function focusPathFromQuery() {
+    const params = new URLSearchParams(location.search);
+    const pathId = params.get('path');
+    if (!pathId || !isPrefecture()) return false;
+    const entry = state.layers.peshehodnye_dorozhki;
+    const points = state.layers.path_points;
+    if (!entry) return false;
+    const feature = entry.features.find((item) => String(item.properties?.id) === String(pathId));
+    if (!feature) return false;
+    if (!entry.drawn) { entry.config.enabled = true; draw('peshehodnye_dorozhki'); }
+    if (points && !points.drawn) { points.config.enabled = true; draw('path_points'); }
+    renderControls();
+    const pointId = params.get('point');
+    const point = pointId && points?.features.find((item) => String(item.properties?.point_id) === String(pointId));
+    if (point) {
+      state.map.update({ location: { center: point.geometry.coordinates, zoom: 18 }, duration: 300 });
+      showCard({ feature: point, layerKey: 'path_points' });
+      return true;
+    }
+    const lat = Number(params.get('lat')), lng = Number(params.get('lng'));
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      state.map.update({ location: { center: [lng, lat], zoom: 18 }, duration: 300 });
+      state.popover?.open({ coordinates: [lng, lat], kind: 'path', title: 'Точка съёмки', subtitle: 'Пешеходная дорожка АСУ ОДС' });
+    }
+    showCard({ feature, layerKey: 'peshehodnye_dorozhki' });
+    return true;
   }
 
   /* ---------- Точки съёмки эталонных фото: сервер фотослужбы ---------- */
@@ -1354,6 +1469,19 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
     }
     if (state.entranceLayer) state.entranceLayer.setVisible(isPrefecture());
     if (state.metroDts) state.metroDts.setVisible(isPrefecture());
+    if (!isPrefecture()) {
+      let changed = false;
+      for (const layer of LAYERS) {
+        if (!layer.prefectureOnly) continue;
+        layer.enabled = false;
+        if (state.layers[layer.key]) {
+          undraw(layer.key);
+          delete state.layers[layer.key];
+          changed = true;
+        }
+      }
+      if (changed) renderControls();
+    }
     // Видимость фото тротуаров ограничена своим районом; правки — только префектуре.
     $('shootToggle').hidden = !isPrefecture();
     $('sidewalkAdd').hidden = !isPrefecture() || !state.sidewalkLayer;
@@ -1414,12 +1542,20 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       sessionStorage.setItem(TOKEN_KEY, data.token);
       sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
       state.photoUser = data.user;
+      if (isPrefecture()) {
+        await ensureLayer('peshehodnye_dorozhki');
+        await ensureLayer('path_points');
+      }
+      renderControls();
       $('shootLoginPass').value = '';
       renderShootLogin();
       await reloadPhotoPoints();
       $('shootHint').textContent = isPrefecture()
         ? 'Вход выполнен. Нажмите на точку, чтобы перенести или повернуть её, или «+ Въездная группа», чтобы поставить новую.'
         : 'Вход выполнен. Выберите назначенную префектурой точку и отправьте фотографию.';
+      if (isPrefecture() && focusPathFromQuery()) {
+        $('shootHint').textContent = 'Открыта пешеходная дорожка по ссылке из кабинета приёмки.';
+      }
     } catch (error) {
       $('shootLoginState').textContent = 'Не удалось войти: ' + error.message;
     }
@@ -1497,6 +1633,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       if (state.picking) { state.picking = null; clearPreview(); }
       if (state.shootMode) setShootMode(false);
       state.editor?.clear();
+      state.metroDts?.clearSelection?.();
       $('card').className = 'card';
     }
   });

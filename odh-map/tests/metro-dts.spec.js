@@ -17,7 +17,7 @@ class YMap {
     if (child.props?.id?.startsWith('metro-dts-')) metroFeatures.set(child.props.id, child.props);
   }
   removeChild(child) { child.element?.remove(); metroFeatures.delete(child.props?.id); }
-  update() {}
+  update(options) { window.lastMapUpdate = options; }
 }
 class YMapFeature { constructor(props) { this.props = props; } }
 class YMapMarker { constructor(props, element) { this.props = props; this.element = element; } }
@@ -78,7 +78,7 @@ test('ДТС и ОДХ — независимые переключатели, ф
   const dtsOnlyColors = await page.evaluate(() => [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))]);
   expect(dtsOnlyColors).toEqual(['#c2185b']);
 
-  // При лимите 500 м в Аэропорте остались тротуары к «Динамо», а к «ЦСКА» подходов уже нет.
+  // При лимите 1 000 м в Аэропорте есть тротуары к «Динамо» (без ДТС), а к «ЦСКА» подходов нет.
   await odhToggle.check();
   await expect(stationSelect.locator('option', { hasText: 'ЦСКА' })).toHaveCount(0);
   await stationSelect.selectOption({ label: 'Динамо' });
@@ -87,7 +87,7 @@ test('ДТС и ОДХ — независимые переключатели, ф
   expect(dynamoOdhCount).toBeGreaterThan(0);
   await expect(masterCount).toHaveText(String(dynamoOdhCount));
 
-  // Клик по тротуару ОДХ — проверяем карточку объекта ОДХ и предпросмотр маршрута.
+  // Клик по тротуару ОДХ — проверяем карточку объекта ОДХ, склонение и отступы области маршрута.
   await page.evaluate(() => {
     const firstOdh = [...metroFeatures.entries()].find(([id]) => id.startsWith('metro-dts-odh-'))[1];
     firstOdh.onClick();
@@ -101,9 +101,29 @@ test('ДТС и ОДХ — независимые переключатели, ф
   await expect(card).toContainText('Аэропорт');
   await expect(card).toContainText('Динамо');
   await expect(card).toContainText('Длина участка');
+  await expect(card).not.toContainText(/(^|\D)1 входов в здания/);
+  await expect(card).toContainText(/(\d*[^1]1 вход в здание|\b1 вход в здание|\d*[^1][2-4] входа в здания|\b[2-4] входа в здания|\d+ входов в здания)/);
   await card.getByRole('button', { name: /метро «Динамо»/ }).first().click();
   await expect(page.locator('.metro-dts-pin')).toHaveCount(1);
-  expect(await page.evaluate(() => metroFeatures.get('metro-dts-route').geometry.coordinates.length)).toBeGreaterThan(1);
+  const routeCheck = await page.evaluate(() => {
+    const coords = metroFeatures.get('metro-dts-route').geometry.coordinates;
+    const xs = coords.map(p => p[0]), ys = coords.map(p => p[1]);
+    const b = window.lastMapUpdate?.location?.bounds;
+    return {
+      len: coords.length,
+      duration: window.lastMapUpdate?.location?.duration,
+      padded: !!b && b[0][0] < Math.min(...xs) && b[0][1] < Math.min(...ys)
+        && b[1][0] > Math.max(...xs) && b[1][1] > Math.max(...ys),
+    };
+  });
+  expect(routeCheck.len).toBeGreaterThan(1);
+  expect(routeCheck.padded).toBe(true);
+  expect(routeCheck.duration).toBe(300);
+
+  // Escape закрывает карточку и убирает предпросмотр маршрута.
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await expect(page.locator('.metro-dts-pin')).toHaveCount(0);
 
   // Фильтр по станции «Аэропорт» + направлению «К метро» + карточка ДТС.
   await stationSelect.selectOption({ label: 'Аэропорт' });
@@ -115,7 +135,9 @@ test('ДТС и ОДХ — независимые переключатели, ф
     firstDts.onClick();
   });
   await expect(card).toContainText('ДТС · ');
+  await expect(card).toContainText('Входы и выходы');
   await expect(card).toContainText('Только к метро');
+  await expect(card).not.toContainText(/\b1 входов в здания/);
   await expect(card.getByRole('button', { name: /От метро/ })).toHaveCount(0);
   await card.getByRole('button', { name: /К метро «Аэропорт»/ }).first().click();
   await expect(page.locator('.metro-dts-pin')).toHaveCount(1);
@@ -155,14 +177,16 @@ test('Обрыв загрузки ОДХ отличается от пустог�
   await expect(box.locator('select[data-direction]')).toBeHidden();
   await expect(box.locator('[data-count="dts"]')).toHaveText('0');
   await expect(box.locator('[data-count="odh"]')).toHaveText('0');
+  await expect(box.locator('input[data-category="dts"]')).toBeDisabled();
+  await expect(box.locator('input[data-category="odh"]')).toBeDisabled();
   expect(await page.evaluate(() => metroFeatures.size)).toBe(0);
 });
 
-test('Карта не смешивает старые тротуары на 2 км с ДТС на 500 м', async ({ page }) => {
+test('Карта не смешивает старые тротуары на 500 м с ДТС на 1 000 м', async ({ page }) => {
   await page.route('**/metro-odh/aeroport.geojson', async route => {
     const response = await route.fetch();
     const data = await response.json();
-    await route.fulfill({ json: { ...data, limitM: 2000 } });
+    await route.fulfill({ json: { ...data, limitM: 500 } });
   }, { times: 1 });
   await open(page, 'aeroport', 'prefecture_admin');
   const box = page.locator('#metroDts');
@@ -171,7 +195,7 @@ test('Карта не смешивает старые тротуары на 2 к
   await expect(master).toBeDisabled();
   await box.getByText('Не удалось загрузить. Повторить').click();
   await master.check();
-  await expect(box.locator('[data-note]')).toContainText('500 м');
+  await expect(box.locator('[data-note]')).toContainText(/1[\s\u00a0]000 м/);
 });
 
 test('Все 16 районных карт загружают слой ДТС + ОДХ без ошибок и соответствуют summary.json', async ({ page }) => {
@@ -188,7 +212,7 @@ test('Все 16 районных карт загружают слой ДТС + �
     const expectedTotal = dtsSummary.districts[slug].count + odhSummary.districts[slug].count;
     await expect(box.locator('> label .count')).toHaveText(String(expectedTotal));
     await master.check();
-    await expect(box.locator('[data-note]')).toContainText('500 м');
+    await expect(box.locator('[data-note]')).toContainText(/1[\s\u00a0]000 м/);
     await expect(box.locator('[data-count="dts"]')).toHaveText(String(dtsSummary.districts[slug].count));
     await expect(box.locator('[data-count="odh"]')).toHaveText(String(odhSummary.districts[slug].count));
     const drawnCount = await page.evaluate(() => metroFeatures.size);

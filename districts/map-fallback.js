@@ -71,6 +71,7 @@
       constructor(container, props, children = []) {
         this.container = container; this.props = props;
         this.features = new Map(); this.children = new Set(); this.listeners = new Set(); this.seq = 0;
+        this.dirtyBase = true; this.dirtyLines = true;
         this.impl = new gl.Map({
           container, center: props.location?.center ?? [37.5,55.84],
           zoom: (props.location?.zoom ?? 13) - 1, maxZoom: 21,
@@ -96,7 +97,10 @@
         this.impl.on('move', () => this.emitUpdate());
         this.impl.on('idle', () => this.checkCartoContent());
         this.impl.on('click', e => this.click(e));
-        this.impl.on('mousemove', e => this.emit('onMouseMove', null, { coordinates: e.lngLat.toArray() }));
+        this.impl.on('mousemove', e => {
+          this.updateCursor(e);
+          this.emit('onMouseMove', null, { coordinates: e.lngLat.toArray() });
+        });
         this.impl.on('error', e => {
           if (!this.cartoActive) return;
           if (this.cartoSources?.has(e.sourceId)) {
@@ -223,37 +227,76 @@
         }
         if (m.getSource('sao-features')) return;
         m.addSource('sao-features', { type: 'geojson', data: collection() });
+        m.addSource('sao-lines', { type: 'geojson', data: collection() });
         m.addLayer({ id: 'sao-fill', type: 'fill', source: 'sao-features', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get','fill'], 'fill-opacity': ['get','fillOpacity'] } });
-        m.addLayer({ id: 'sao-line', type: 'line', source: 'sao-features', filter: ['in',['geometry-type'],['literal',['LineString','Polygon']]], paint: { 'line-color': ['get','stroke'], 'line-width': ['get','width'], 'line-opacity': ['get','strokeOpacity'] } });
+        m.addLayer({ id: 'sao-polygon-line', type: 'line', source: 'sao-features', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': ['get','stroke'], 'line-width': ['get','width'], 'line-opacity': ['get','strokeOpacity'] } });
+        m.addLayer({ id: 'sao-line', type: 'line', source: 'sao-lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get','stroke'], 'line-width': ['get','width'], 'line-opacity': ['get','strokeOpacity'] } });
         m.addLayer({ id: 'sao-point', type: 'circle', source: 'sao-features', filter: ['==',['geometry-type'],'Point'], paint: { 'circle-color': ['get','fill'], 'circle-radius': 5, 'circle-stroke-color': ['get','stroke'], 'circle-stroke-width': 1 } });
+        this.dirtyBase = true;
+        this.dirtyLines = true;
         this.schedule();
       }
-      schedule() {
+      isLineFeature(obj) {
+        const type = obj?.props?.geometry?.type;
+        return type === 'LineString' || type === 'MultiLineString';
+      }
+      schedule(kind) {
+        if (kind === 'lines') this.dirtyLines = true;
+        else if (kind === 'base') this.dirtyBase = true;
+        else { this.dirtyBase = true; this.dirtyLines = true; }
         if (this.frame) return;
         this.frame = requestAnimationFrame(() => {
           this.frame = 0;
-          const source = this.impl.getSource('sao-features');
-          if (!source) return;
-          const features = [];
+          const baseSource = this.impl.getSource('sao-features');
+          const lineSource = this.impl.getSource('sao-lines');
+          if (!baseSource && !lineSource) return;
+          const updateBase = this.dirtyBase && !!baseSource;
+          const updateLines = this.dirtyLines && !!lineSource;
+          if (!updateBase && !updateLines) return;
+          this.dirtyBase = this.dirtyBase && !updateBase;
+          this.dirtyLines = this.dirtyLines && !updateLines;
+          const baseFeatures = updateBase ? [] : null;
+          const lineFeatures = updateLines ? [] : null;
           for (const [id, obj] of this.features) {
             const p = obj.props, style = p.style ?? {}, stroke = style.stroke?.[0] ?? {};
             if (!p.geometry) continue;
-            features.push({ type: 'Feature', id, geometry: p.geometry, properties: {
+            const isLine = this.isLineFeature(obj);
+            const target = isLine ? lineFeatures : baseFeatures;
+            if (!target) continue;
+            target.push({ type: 'Feature', id, geometry: p.geometry, properties: {
               fallbackId: id, fill: style.fill ?? '#3388ff', fillOpacity: style.fillOpacity ?? 0.2,
               stroke: stroke.color ?? style.fill ?? '#3388ff', width: stroke.width ?? 1,
               strokeOpacity: stroke.opacity ?? 1
             } });
           }
-          source.setData({ type: 'FeatureCollection', features });
+          if (baseFeatures) baseSource.setData({ type: 'FeatureCollection', features: baseFeatures });
+          if (lineFeatures) lineSource.setData({ type: 'FeatureCollection', features: lineFeatures });
         });
+      }
+      pickInteractive(point, tolerance = 6) {
+        const m = this.impl;
+        if (!m.getLayer('sao-fill')) return null;
+        const bbox = [[point.x - tolerance, point.y - tolerance], [point.x + tolerance, point.y + tolerance]];
+        const nearLayers = ['sao-point', 'sao-line'].filter(id => m.getLayer(id));
+        const hits = [
+          ...(nearLayers.length ? m.queryRenderedFeatures(bbox, { layers: nearLayers }) : []),
+          ...m.queryRenderedFeatures(point, { layers: ['sao-fill'] }),
+        ];
+        return hits
+          .map(f => this.features.get(Number(f.properties.fallbackId)))
+          .find(f => f?.props.style?.interactive !== false && f?.props.onClick) || null;
+      }
+      updateCursor(e) {
+        if (!this.features.size || e.originalEvent?.buttons) return;
+        const picked = this.pickInteractive(e.point, 5);
+        const cursor = picked ? (picked.props.style?.cursor || 'pointer') : '';
+        const canvas = this.impl.getCanvas();
+        if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
       }
       click(e) {
         const event = { coordinates: e.lngLat.toArray() };
-        if (this.impl.getLayer('sao-fill')) {
-          const hits = this.impl.queryRenderedFeatures(e.point, { layers: ['sao-point','sao-line','sao-fill'] });
-          const picked = hits.map(f => this.features.get(Number(f.properties.fallbackId))).find(f => f?.props.style?.interactive !== false && f?.props.onClick);
-          if (picked) { picked.props.onClick(picked, event); return; }
-        }
+        const picked = this.pickInteractive(e.point, 6);
+        if (picked && picked.props.onClick(picked, event) !== false) return;
         this.emit('onClick', null, event);
       }
       addChild(child) {
@@ -261,14 +304,21 @@
         this.children.add(child);
         if (child instanceof YMapMarker) child.mount(this);
         else if (child instanceof YMapListener) this.listeners.add(child);
-        else if (child instanceof YMapFeature) { child.fallbackId = ++this.seq; this.features.set(child.fallbackId, child); this.schedule(); }
+        else if (child instanceof YMapFeature) {
+          child.fallbackId = ++this.seq;
+          this.features.set(child.fallbackId, child);
+          this.schedule(this.isLineFeature(child) ? 'lines' : 'base');
+        }
         return this;
       }
       removeChild(child) {
         if (!this.children.delete(child)) return this;
         if (child instanceof YMapMarker) child.unmount();
         else if (child instanceof YMapListener) this.listeners.delete(child);
-        else if (child instanceof YMapFeature) { this.features.delete(child.fallbackId); this.schedule(); }
+        else if (child instanceof YMapFeature) {
+          this.features.delete(child.fallbackId);
+          this.schedule(this.isLineFeature(child) ? 'lines' : 'base');
+        }
         return this;
       }
       update(props) {

@@ -345,3 +345,24 @@ def test_avd_has_own_catalog_entry_and_keeps_all_district_links():
     assert (DISTRICTS_PAGES / "avd-sao" / "index.html").is_file()
     for slug in SLUGS.values():
         assert f'href="{slug}.html"' in catalog
+
+
+def test_template_matches_all_16_district_pages_exactly():
+    """Шаблон work/district_page_template.html совпадает со всеми 16 страницами районов."""
+    template = (ROOT / "work" / "district_page_template.html").read_text(encoding="utf-8")
+    names = list(SLUGS.keys())
+    for district in names:
+        slug = SLUGS[district]
+        links = "".join(
+            f'<a class="dist-link{" active" if other == district else ""}" href="{SLUGS[other]}.html">{other}</a>'
+            for other in names
+        )
+        expected = (
+            template
+            .replace("{{DISTRICT}}", district)
+            .replace("{{SLUG}}", slug)
+            .replace("{{DISTRICT_NO}}", DISTRICT_NOS[slug])
+            .replace("{{DISTRICT_LINKS}}", links)
+        )
+        actual = (DISTRICTS_PAGES / f"{slug}.html").read_text(encoding="utf-8")
+        assert actual == expected, f"districts/{slug}.html разошёлся с work/district_page_template.html"

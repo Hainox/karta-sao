@@ -40,6 +40,7 @@
 .hud .layer-row input[type=checkbox]:checked,.hud .layer-toggle input[type=checkbox]:checked{background:var(--hud-accent)}
 .hud .layer-row input[type=checkbox]:checked::before,.hud .layer-toggle input[type=checkbox]:checked::before{transform:translateX(14px)}
 .hud .layer-row input[type=checkbox]:focus-visible,.hud .layer-toggle input[type=checkbox]:focus-visible{outline:3px solid var(--hud-focus);outline-offset:2px}
+.hud .layer-row input[type=checkbox]:disabled,.hud .layer-toggle input[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}
 .hud .swatch{flex:0 0 14px;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(16,38,54,.25)}
 
 /* Кнопки: основная, обычная, тихая, опасная. */
