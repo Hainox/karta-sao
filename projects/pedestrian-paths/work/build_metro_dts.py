@@ -33,6 +33,15 @@ def project(geometry):
     return geo.transform(shape(geometry), TO_M, interleaved=False)
 
 
+def clean_polygon(geometry):
+    poly = project(geometry)
+    if not poly.is_valid:
+        valid = geo.make_valid(poly)
+        parts = [p for p in geo.get_parts(valid) if p.geom_type in ("Polygon", "MultiPolygon") and not p.is_empty]
+        poly = geo.union_all(parts) if parts else poly.buffer(0)
+    return poly
+
+
 def read_features(path):
     data = json.loads(path.read_text(encoding="utf-8"))
     if data["type"] != "FeatureCollection" or not isinstance(data["features"], list):
@@ -53,7 +62,7 @@ def source_data():
                 continue
             if p["district"] != district or p["id"] in paths or p["source"] != "dts":
                 raise ValueError(f"Проверьте принадлежность {p['id']}")
-            polygon = project(f["geometry"]).buffer(0)
+            polygon = clean_polygon(f["geometry"])
             if polygon.is_empty:
                 raise ValueError(f"Пустой контур {p['id']}")
             paths[p["id"]] = (folder.name, polygon)
@@ -75,7 +84,7 @@ def source_sidewalks(districts):
                 continue
             if p["district"] != district or p["id"] in sidewalks:
                 raise ValueError(f"Проверьте принадлежность тротуара ОДХ {p['id']}")
-            polygon = project(f["geometry"]).buffer(0)
+            polygon = clean_polygon(f["geometry"])
             if polygon.is_empty:
                 raise ValueError(f"Пустой контур тротуара ОДХ {p['id']}")
             meta = {
@@ -93,7 +102,7 @@ def odh_polygons(districts):
     items = []
     for slug in districts:
         for f in read_features(LAYERS / slug / "odh.geojson"):
-            poly = project(f["geometry"]).buffer(0)
+            poly = clean_polygon(f["geometry"])
             if not poly.is_empty:
                 items.append((slug, str(f["properties"]["id"]), poly))
     if not items:
@@ -107,7 +116,7 @@ def masked_odh_sidewalks(sidewalks, districts, odh_items):
     dpsp = []
     for slug in districts:
         for kind in ("dp", "sp"):
-            dpsp.extend(project(f["geometry"]).buffer(0)
+            dpsp.extend(clean_polygon(f["geometry"])
                         for f in read_features(LAYERS / slug / f"{kind}.geojson"))
     dpsp_tree = geo.STRtree(dpsp)
     selected = {}
@@ -116,12 +125,12 @@ def masked_odh_sidewalks(sidewalks, districts, odh_items):
     for key, (slug, poly, meta) in sidewalks.items():
         area = poly.intersection(districts[slug][1])
         oidx = odh_tree.query(area, predicate="intersects")
-        if not len(oidx):
+        odh_overlap = area.intersection(geo.union_all(odh_tree.geometries[oidx])) if len(oidx) else None
+        if odh_overlap is None or odh_overlap.area <= 0:
             outside_odh.append({"district": districts[slug][0], "sidewalkId": str(key),
                                 "address": meta["address"], "objectType": meta["objectType"]})
             continue
-        odh_overlap = area.intersection(geo.union_all(odh_tree.geometries[oidx]))
-        ratio = odh_overlap.area / poly.area if poly.area > 0 else 0.0
+        ratio = odh_overlap.area / area.area if area.area > 0 else 0.0
         if ratio < 0.95:
             partial_odh[key] = round(ratio, 3)
         area = odh_overlap
@@ -136,30 +145,27 @@ def masked_odh_sidewalks(sidewalks, districts, odh_items):
 def match_odh_id(geom_m, odh_items, odh_tree):
     """Установить ID связанного ОДХ по пересечению выделенного участка в EPSG:32637.
 
-    Если однозначно доминирует один полигон ОДХ (>=50% длины и ни один другой не покрывает >=50%),
-    возвращает его ID. При двусмысленном перекрытии контуров ОДХ возвращает (None, [кандидаты]).
+    Если однозначно доминирует один полигон ОДХ (>=90% длины и ни один другой не покрывает >=50%),
+    возвращает его ID. При двусмысленном перекрытии или стыке контуров ОДХ возвращает (None, [кандидаты]).
     """
     length = geom_m.length
     if length <= 0:
         return None, []
     hits = []
+    parts = []
     for idx in odh_tree.query(geom_m, predicate="intersects"):
         _, oid, poly = odh_items[idx]
         cov = geom_m.intersection(poly.buffer(0.05)).length / length
         if cov >= 0.5:
             hits.append((cov, oid))
+        if cov > 0.05:
+            parts.append((cov, oid))
     hits.sort(reverse=True)
-    if len(hits) == 1:
+    if len(hits) == 1 and hits[0][0] >= 0.9:
         return hits[0][1], []
     if len(hits) > 1:
         return None, [oid for _, oid in hits]
-    # Запасной случай: участок разбит между стыкующимися контурами ОДХ (<50% в каждом).
-    parts = []
-    for idx in odh_tree.query(geom_m, predicate="intersects"):
-        _, oid, poly = odh_items[idx]
-        cov = geom_m.intersection(poly.buffer(0.05)).length / length
-        if cov > 0.05:
-            parts.append((cov, oid))
+    # Участок разбит между стыкующимися контурами ОДХ (нет одного полигона с покрытием >=90%).
     parts.sort(reverse=True)
     return None, [oid for _, oid in parts]
 
@@ -198,7 +204,7 @@ def osm_nodes(pbf, outline, limit):
             blocked.add(n.id)
             continue
         if tags.get("network") == METRO:
-            if tags.get("railway") == "station" and tags.get("station") == "subway":
+            if tags.get("railway") == "station" and tags.get("station") == "subway" and tags.get("name"):
                 stations[n.id] = tags["name"]
             if tags.get("railway") == "subway_entrance":
                 point = Point(*TO_M(n.location.lon, n.location.lat))
@@ -208,48 +214,75 @@ def osm_nodes(pbf, outline, limit):
             buildings.add(n.id)
 
     # Связь со станцией устанавливает stop_area, а не ближайший центр станции.
+    # За тот же проход собираем way IDs мультиполигонов зданий для фильтрации фасадов.
     stops = defaultdict(dict)
-    areas = osm.FileProcessor(str(pbf), osm.osm.RELATION).with_filter(
-        osm.filter.TagFilter(("public_transport", "stop_area")))
-    for area in areas:
-        ids = {m.ref for m in area.members if m.type == "n"}
-        for station in ids.intersection(stations):
-            for entry in ids.intersection(entries):
-                stops[stations[station]][entry] = entries[entry]
+    building_ways = set()
+    rels = osm.FileProcessor(str(pbf), osm.osm.RELATION)
+    for rel in rels:
+        tags = rel.tags
+        if tags.get("public_transport") == "stop_area":
+            ids = {m.ref for m in rel.members if m.type == "n"}
+            for station in ids.intersection(stations):
+                for entry in ids.intersection(entries):
+                    stops[stations[station]][entry] = entries[entry]
+        elif tags.get("type") == "multipolygon" and "building" in tags:
+            for m in rel.members:
+                if m.type == "w":
+                    building_ways.add(m.ref)
     if not stops:
         raise ValueError("В PBF нет входов станций Московского метрополитена")
-    return entries, stops, blocked, buildings
+    return entries, stops, blocked, buildings, building_ways
 
 
 def network(pbf, outline, limit):
     import osmium as osm
 
-    entries, stops, blocked, buildings = osm_nodes(pbf, outline, limit)
+    entries, stops, blocked, buildings, building_ways = osm_nodes(pbf, outline, limit)
+    entry_tree = geo.STRtree([entry[2] for entry in entries.values()])
     x0, y0, x1, y1 = geo.transform(outline.buffer(limit + 250), TO_LL, interleaved=False).bounds
     forward, reverse = defaultdict(dict), defaultdict(dict)
+    indoor_fwd, indoor_rev = defaultdict(dict), defaultdict(dict)
     coords, ground, on_foot, on_foot_odh, walls, facades = {}, set(), set(), set(), [], []
     ways = osm.FileProcessor(str(pbf)).with_locations().with_filter(
-        osm.filter.EntityFilter(osm.osm.WAY)).with_filter(osm.filter.KeyFilter("highway", "barrier", "building"))
+        osm.filter.EntityFilter(osm.osm.WAY))
     for way in ways:
         if len(way.nodes) < 2:
             continue
-        first = way.nodes[0]
-        if not first.location.valid() or not (x0 <= first.lon <= x1 and y0 <= first.lat <= y1):
+        is_mp_building = way.id in building_ways
+        if not is_mp_building and not any(k in way.tags for k in ("highway", "barrier", "building", "railway")):
+            continue
+        if not any(n.location.valid() and x0 <= n.lon <= x1 and y0 <= n.lat <= y1 for n in way.nodes):
             continue
         t = dict(way.tags)
-        hard_barrier = (t.get("barrier") in {"fence", "wall", "retaining_wall", "hedge"}
-                        or t.get("highway") in {"motorway", "trunk", "primary", "secondary", "tertiary"}
-                        or "building" in t)
+        is_building = "building" in t or is_mp_building
+        hard_barrier = (
+            t.get("barrier") in {"fence", "wall", "retaining_wall", "hedge"}
+            or t.get("highway") in {
+                "motorway", "trunk", "primary", "secondary", "tertiary",
+                "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link",
+            }
+            or t.get("railway") in {"rail", "light_rail"}
+            or is_building
+        )
         if hard_barrier and surface(t):
             points = [TO_M(n.lon, n.lat) for n in way.nodes if n.location.valid()]
             if len(points) > 1:
-                (facades if "building" in t else walls).append(LineString(points))
+                (facades if is_building else walls).append(LineString(points))
         indoor = t.get("indoor") == "yes"
-        if not walkable(t, indoor and any(n.ref in entries for n in way.nodes)):
+        if indoor:
+            near_gate = any(n.ref in entries for n in way.nodes) or any(
+                n.location.valid() and len(entry_tree.query(Point(*TO_M(n.lon, n.lat)), predicate="dwithin", distance=80))
+                for n in way.nodes
+            )
+            if not walkable(t, near_gate):
+                continue
+        elif not walkable(t, False):
             continue
         at_ground = surface(t) and not indoor
         one_way = t.get("oneway:foot", t.get("foot:oneway", t.get("oneway") if indoor else None))
         is_crossing = t.get("footway") == "crossing"
+        target_fwd = indoor_fwd if indoor else forward
+        target_rev = indoor_rev if indoor else reverse
         for a, b in pairwise(way.nodes):
             u, v = a.ref, b.ref
             if u in blocked or v in blocked or not a.location.valid() or not b.location.valid():
@@ -262,9 +295,9 @@ def network(pbf, outline, limit):
             if not length:
                 continue
             if one_way != "-1" and t.get("foot:forward") != "no":
-                forward[u][v] = reverse[v][u] = length
+                target_fwd[u][v] = target_rev[v][u] = length
             if one_way not in ("yes", "1", "true") and t.get("foot:backward") != "no":
-                forward[v][u] = reverse[u][v] = length
+                target_fwd[v][u] = target_rev[u][v] = length
             if at_ground:
                 pair = tuple(sorted((u, v)))
                 ground.add(pair)
@@ -274,8 +307,41 @@ def network(pbf, outline, limit):
                     # они остаются в графе маршрутизации, но не дают ложной подсветки тротуара.
                     if t["highway"] != "steps" and not is_crossing:
                         on_foot_odh.add(pair)
+    # Включаем только те indoor-сегменты вестибюлей/переходов, которые связно достигаются от subway_entrance.
+    connect_indoor_vestibules(entries, indoor_fwd, indoor_rev, forward, reverse)
     obstacles = geo.STRtree(walls), geo.STRtree(facades)
     return entries, stops, buildings, forward, reverse, coords, ground, on_foot, on_foot_odh, obstacles
+
+
+def connect_indoor_vestibules(entries, indoor_fwd, indoor_rev, forward, reverse, max_dist_m=80.0):
+    """Присоединить многосегментные indoor=yes вестибюли метро в пределах max_dist_m от входов метро.
+
+    Не добавляет ребра в ground/on_foot/on_foot_odh — только в граф маршрутизации,
+    и не включает посторонние indoor-здания, не связанные со входами метро.
+    """
+    undirected = defaultdict(list)
+    for u, nbrs in indoor_fwd.items():
+        for v, w in nbrs.items():
+            undirected[u].append((v, w))
+            undirected[v].append((u, w))
+    dist = {n: 0.0 for n in entries if n in undirected}
+    queue = [(0.0, n) for n in sorted(dist)]
+    while queue:
+        d, u = heapq.heappop(queue)
+        if d != dist[u]:
+            continue
+        for v, w in undirected.get(u, ()):
+            nd = d + w
+            if nd <= max_dist_m and nd < dist.get(v, math.inf):
+                dist[v] = nd
+                heapq.heappush(queue, (nd, v))
+    for u, nbrs in indoor_fwd.items():
+        if u not in dist:
+            continue
+        for v, w in nbrs.items():
+            if v in dist:
+                forward.setdefault(u, {})[v] = w
+                reverse.setdefault(v, {})[u] = w
 
 
 def origins(doors, buildings, coords, ground, obstacles, outline, forward, reverse, on_foot, on_foot_odh=None):
@@ -285,7 +351,13 @@ def origins(doors, buildings, coords, ground, obstacles, outline, forward, rever
     tree = geo.STRtree(geo.linestrings([[coords[a], coords[b]] for a, b in edges]))
     splits = defaultdict(dict)
     starts = []
+    seen_doors = set()
     for door in doors:
+        # Исключаем точные дубли координат в entrances.geojson, чтобы не удваивать origins.
+        coord_key = (round(door.x, 3), round(door.y, 3))
+        if coord_key in seen_doors:
+            continue
+        seen_doors.add(coord_key)
         nearby = tree.query(door, predicate="dwithin", distance=SNAP_M)
         for d, j in sorted((door.distance(tree.geometries[j]), j) for j in nearby):
             edge = tree.geometries[j]
@@ -314,7 +386,9 @@ def origins(doors, buildings, coords, ground, obstacles, outline, forward, rever
                 continue
             del forward[a][b], reverse[b][a]
             for i, j in pairwise(order):
-                forward[i][j] = reverse[j][i] = math.dist(coords[i], coords[j])
+                w = math.dist(coords[i], coords[j])
+                forward.setdefault(i, {})[j] = w
+                reverse.setdefault(j, {})[i] = w
         if (u, v) in on_foot:
             on_foot.remove((u, v))
             on_foot.update(tuple(sorted(pair)) for pair in pairwise(chain))
@@ -366,10 +440,10 @@ def journeys(stops, starts, forward, reverse, limit):
 def masked_paths(paths, districts):
     """Исключаем ОДХ, парки и площадки только из выделения ДТС, не из транзитного пути."""
     parks = Path(__file__).parent / "dts-preview" / "parks-osm.geojson"
-    masks = [project(f["geometry"]).buffer(0) for f in read_features(parks)]
+    masks = [clean_polygon(f["geometry"]) for f in read_features(parks)]
     for slug in districts:
         for kind in ("odh", "dp", "sp"):
-            masks.extend(project(f["geometry"]).buffer(0)
+            masks.extend(clean_polygon(f["geometry"])
                          for f in read_features(LAYERS / slug / f"{kind}.geojson"))
     tree = geo.STRtree(masks)
     selected = {}
@@ -398,16 +472,22 @@ def sections(path, coords, on_foot):
         yield LineString(run)
 
 
-def matches(run, area):
+def matches(run, area, *, max_min_length=None):
     # Ширина длинного прямоугольника приблизительно равна 2S/P.
-    # Одного поперечного пересечения узкой тропинки недостаточно.
-    min_length = max(4.0, 1.8 * 2 * area.area / area.length)
-    for line in geo.get_parts(run.intersection(area)):
-        if line.geom_type == "LineString" and line.length >= min_length:
-            yield line
+    # Одного поперечного пересечения узкой тропинки недостаточно; для широких
+    # тротуаров ОДХ и площадок ТПУ верхний порог ограничивается max_min_length.
+    for part in geo.get_parts(area):
+        if part.geom_type != "Polygon" or part.length <= 0:
+            continue
+        min_length = max(4.0, 1.8 * 2 * part.area / part.length)
+        if max_min_length is not None:
+            min_length = min(max_min_length, min_length)
+        for line in geo.get_parts(run.intersection(part)):
+            if line.geom_type == "LineString" and line.length >= min_length:
+                yield line
 
 
-def find_paths(areas, trips, coords, on_foot):
+def find_paths(areas, trips, coords, on_foot, *, max_min_length=None):
     tree = geo.STRtree(list(areas.values()))
     keys = list(areas)
     found = defaultdict(dict)
@@ -419,7 +499,7 @@ def find_paths(areas, trips, coords, on_foot):
             for run in sections(path, coords, on_foot):
                 for i in tree.query(run, predicate="intersects"):
                     key = keys[i]
-                    for line in matches(run, areas[key]):
+                    for line in matches(run, areas[key], max_min_length=max_min_length):
                         parts.append((key, line))
             cache[path] = parts
         for key, line in cache[path]:
@@ -438,25 +518,57 @@ def to_wgs(line):
 
 
 def serialize(key, groups, coords, entries, *, prefix="metro-dts-", id_field="pathId", extra=None):
-    # Отдельная линия для каждой реально подтверждённой связки, чтобы фильтр по
-    # станции не закрашивал соседние ветви того же контура.
-    branches, branch_lengths, evidence, origins, indices = [], [], [], set(), {}
-    geom_parts = []
-    for (name, direction, gate), item in sorted(groups.items()):
+    # Разбиваем все совпавшие участки на непересекающиеся атомарные отрезки и склеиваем
+    # обратно отрезки с одинаковым набором связок, чтобы sum(branchLengths) == lengthM
+    # выполнялось и целиком, и при любом фильтре по станции/направлению.
+    sorted_items = sorted(groups.items())
+    link_unions = []
+    link_buffers = []
+    all_parts = []
+    origins = set()
+    for _, item in sorted_items:
         origins.update(item["origins"])
+        parts_sorted = sorted(item["parts"], key=lambda line: line.wkb)
+        u = geo.union_all(parts_sorted)
+        link_unions.append(u)
+        link_buffers.append(u.buffer(0.05))
+        all_parts.extend(parts_sorted)
+
+    global_noded = geo.union_all(all_parts) if all_parts else None
+    atomic = [g for g in geo.get_parts(global_noded) if g.geom_type == "LineString" and g.length > 0.01] if global_noded is not None else []
+    by_membership = defaultdict(list)
+    for seg in atomic:
+        # Делим на элементарные рёбра, чтобы каждый отрезок целиком принадлежал подмножеству связок.
+        for a, b in pairwise(seg.coords):
+            edge = LineString((a, b))
+            if edge.length <= 0.01:
+                continue
+            members = tuple(
+                idx for idx, buf in enumerate(link_buffers)
+                if edge.intersection(buf).length >= edge.length * 0.95
+            )
+            if members:
+                by_membership[members].append(edge)
+
+    branches, branch_lengths, geom_parts = [], [], []
+    link_lines = [[] for _ in sorted_items]
+    for members, segs in sorted(by_membership.items()):
+        merged_group = geo.line_merge(geo.union_all(segs))
+        for line in geo.get_parts(merged_group):
+            if line.geom_type != "LineString" or len(set(line.coords)) < 2:
+                continue
+            branch_idx = len(branches)
+            branches.append(to_wgs(line))
+            branch_lengths.append(round(line.length, 1))
+            geom_parts.append(line)
+            for idx in members:
+                link_lines[idx].append(branch_idx)
+
+    evidence = []
+    for idx, ((name, direction, gate), item) in enumerate(sorted_items):
         witness = LineString([coords[n] for n in item["witness"]])
-        parts = geo.line_merge(geo.union_all(sorted(item["parts"], key=lambda line: line.wkb)))
-        lines = []
-        for line in geo.get_parts(parts):
-            signature = line.normalize().wkb
-            if signature not in indices:
-                indices[signature] = len(branches)
-                branches.append(to_wgs(line))
-                branch_lengths.append(round(line.length, 1))
-                geom_parts.append(line)
-            lines.append(indices[signature])
         evidence.append(dict(station=name, direction=direction, gate=gate, number=entries[gate][0],
-                             origins=len(item["origins"]), lines=lines,
+                             origins=len(item["origins"]), lines=link_lines[idx],
                              route=to_wgs(witness)))
     merged = geo.union_all(geom_parts) if geom_parts else None
     props = {id_field: str(key), "origins": len(origins), "links": evidence}
@@ -538,7 +650,9 @@ def build(pbf, limit, destination, odh_destination=None, kind="all"):
         sidewalks = source_sidewalks(districts)
         odh_items = odh_polygons(districts)
         areas, odh_tree, outside_odh, partial_odh = masked_odh_sidewalks(sidewalks, districts, odh_items)
-        found = find_paths(areas, trips, coords, walk_odh)
+        # Для широких тротуаров ОДХ и площадок ТПУ ограничиваем порог ширины 8 м,
+        # сохраняя отсечение коротких поперечных пересечений (<4 м и узких <1.8*2S/P).
+        found = find_paths(areas, trips, coords, walk_odh, max_min_length=8.0)
         if not found:
             raise ValueError("Нет подтверждённых подходов тротуаров ОДХ. Проверьте географию и полноту PBF")
         grouped = defaultdict(list)
@@ -588,7 +702,7 @@ def build(pbf, limit, destination, odh_destination=None, kind="all"):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("pbf", type=Path)
-    cli.add_argument("--limit", type=int, default=500, help="Максимальный путь от подъезда до метро в метрах")
+    cli.add_argument("--limit", type=int, default=1000, help="Максимальный путь от подъезда до метро в метрах")
     cli.add_argument("--out", type=Path, default=ROOT / "districts" / "metro-dts")
     cli.add_argument("--odh-out", type=Path, default=ROOT / "districts" / "metro-odh")
     cli.add_argument("--kind", choices=("all", "dts", "odh"), default="all")

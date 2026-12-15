@@ -1,9 +1,9 @@
 'use strict';
 // Геометрия связей с метро рассчитана заранее (ДТС + тротуары ОДХ).
 // Контуры и исходные атрибуты — из открытых районных слоёв «Тропинки», «Тротуары» и «Объекты ОДХ».
-window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderLayerTotal }) {
+window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderLayerTotal, isPicking }) {
   const COLOR = { dts: '#c2185b', odh: '#00838f', route: '#1557c0' };
-  const WALK_LIMIT_M = 500;
+  const WALK_LIMIT_M = 1000;
   const root = document.getElementById('metroDts');
   const toggle = root.querySelector('input[data-key="metro_dts"]');
   const total = root.querySelector('label > .count');
@@ -21,7 +21,7 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
   const filterLabels = [...root.querySelectorAll('.metro-dts-filter')];
   const note = root.querySelector('[data-note]');
   const card = root.querySelector('[data-card]');
-  const retry = root.querySelector('button');
+  const retry = root.querySelector('[data-retry], button');
   const api = window.saoMapApi || window.ymaps3;
   const lines = [];
   const preview = [];
@@ -59,6 +59,28 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
   function formatMeters(meters) {
     if (!Number.isFinite(meters) || meters <= 0) return null;
     return meters.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' м';
+  }
+
+  function formatOrigins(count) {
+    const n = Math.abs(Math.trunc(Number(count) || 0));
+    const mod100 = n % 100;
+    const mod10 = n % 10;
+    let noun = 'входов в здания';
+    if (mod100 < 11 || mod100 > 14) {
+      if (mod10 === 1) noun = 'вход в здание';
+      else if (mod10 >= 2 && mod10 <= 4) noun = 'входа в здания';
+    }
+    return n.toLocaleString('ru-RU') + ' ' + noun;
+  }
+
+  function formatOriginsSummary(properties, links) {
+    if (links.length === 1 && Number.isFinite(Number(links[0].origins)) && Number(links[0].origins) > 0) {
+      return formatOrigins(links[0].origins);
+    }
+    if (links.length < properties.links.length) {
+      return formatOrigins(properties.origins) + ' (всего по участку)';
+    }
+    return formatOrigins(properties.origins);
   }
 
   function formatDirections(links) {
@@ -99,10 +121,19 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     map.addChild(marker);
     preview.push(marker);
     const x = route.map(p => p[0]), y = route.map(p => p[1]);
+    const minX = Math.min(...x), maxX = Math.max(...x);
+    const minY = Math.min(...y), maxY = Math.max(...y);
+    // Запас по краям, чтобы метка входа метро не обрезалась у границы экрана.
+    const padX = Math.max((maxX - minX) * 0.18, 0.0005);
+    const padY = Math.max((maxY - minY) * 0.18, 0.0003);
+    const bounds = [[minX - padX, minY - padY], [maxX + padX, maxY + padY]];
     map.update({
-      location: { bounds: [[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]] },
+      location: { bounds, duration: 300 },
       duration: 300,
     });
+    if (window.matchMedia?.('(max-width: 820px)')?.matches) {
+      document.getElementById('map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   function appendFacts(parent, rows) {
@@ -120,16 +151,22 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
   }
 
   function showCard(kind, feature, links, branchIndices) {
+    if (isPicking?.()) return false;
     clearSelection();
+    const objectCard = document.getElementById('objectCard');
+    if (objectCard) objectCard.className = 'card';
     const p = feature.properties;
     const stationsList = [...new Set(links.map(link => link.station))]
       .sort((a, b) => a.localeCompare(b, 'ru'))
       .join(', ');
     const directions = formatDirections(links);
+    const originsText = formatOriginsSummary(p, links);
     const title = document.createElement('strong');
 
     if (kind === 'odh') {
-      const sw = sidewalks?.()?.find(f => String(f.properties.id) === p.sidewalkId)?.properties;
+      const sw = (!p.objectType || !p.address)
+        ? sidewalks?.()?.find(f => String(f.properties.id) === p.sidewalkId)?.properties
+        : null;
       const allShown = branchIndices.length === feature.geometry.coordinates.length;
       const subsetLength = Array.isArray(p.branchLengths)
         ? branchIndices.reduce((sum, i) => sum + (Number(p.branchLengths[i]) || 0), 0)
@@ -148,11 +185,11 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         ['Станции метро', stationsList],
         ['Входы и выходы', formatGatesSummary(links)],
         ['Направления', directions],
-        ['Расчётная востребованность', p.origins.toLocaleString('ru-RU') + ' входов в здания'],
+        ['Расчётная востребованность', originsText],
         ['Длина участка', formatMeters(lengthM)],
       ]);
     } else {
-      const address = paths?.()?.find(f => String(f.properties.id) === p.pathId)?.properties.parent_object_name;
+      const address = p.address || paths?.()?.find(f => String(f.properties.id) === p.pathId)?.properties.parent_object_name;
       title.textContent = 'ДТС · ' + p.pathId;
       card.append(title);
       appendFacts(card, [
@@ -161,8 +198,9 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         ['Адрес', address],
         ['Район', district],
         ['Станции метро', stationsList],
+        ['Входы и выходы', formatGatesSummary(links)],
         ['Направления', directions],
-        ['Расчётная востребованность', p.origins.toLocaleString('ru-RU') + ' входов в здания'],
+        ['Расчётная востребованность', originsText],
       ]);
     }
 
@@ -188,7 +226,13 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     close.textContent = 'Закрыть';
     close.addEventListener('click', clearSelection);
     card.append(close);
+    card.setAttribute('role', 'region');
+    card.setAttribute('aria-label', 'Сведения об участке');
+    card.tabIndex = -1;
+    const section = card.closest('details');
+    if (section) section.open = true;
     card.hidden = false;
+    card.focus({ preventScroll: true });
     card.scrollIntoView({ block: 'center' });
   }
 
@@ -222,7 +266,9 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     let drawnTotal = 0;
     // Сначала рисуем тротуары ОДХ, затем дворовые дорожки ДТС.
     for (const kind of ['odh', 'dts']) {
-      const enabled = subToggles[kind].checked;
+      const hasKind = datasets[kind].features.length > 0;
+      subToggles[kind].disabled = !hasKind;
+      const enabled = hasKind && subToggles[kind].checked;
       subToggles[kind].closest('label').classList.toggle('off', !enabled);
       let matched = 0;
       for (const feature of datasets[kind].features) {
@@ -233,7 +279,10 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         if (!enabled) continue;
         drawnTotal++;
         const indices = [...new Set(links.flatMap(link => link.lines))];
-        const width = 4 + Math.min(5, Math.log2(p.origins));
+        const originsForWidth = links.length === 1 && Number(links[0].origins) > 0
+          ? Number(links[0].origins)
+          : p.origins;
+        const width = 4 + Math.min(5, Math.log2(originsForWidth));
         const opacity = kind === 'odh' ? 0.92 : 0.94;
         for (const i of indices) {
           addLine(lines, feature.id + '-' + i, feature.geometry.coordinates[i],
@@ -250,6 +299,7 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         || result.type !== 'FeatureCollection' || !Array.isArray(result.features)
         || result.features.some(f => f.geometry?.type !== 'MultiLineString'
           || !f.properties?.[idField]
+          || !(Number.isFinite(Number(f.properties?.origins)) && Number(f.properties.origins) > 0)
           || !f.properties?.links?.length
           || f.properties.links.some(link =>
             !link.station || (link.direction !== 'to' && link.direction !== 'from')
@@ -261,7 +311,7 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
   }
 
   async function fetchJson(url, signal) {
-    const response = await fetch(url, { cache: 'no-store', signal });
+    const response = await fetch(url, { cache: 'no-cache', signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return response.json();
   }
@@ -295,6 +345,10 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         ? 'До ' + distance + ' пешком от подъезда до метро или обратно. Чем толще линия, тем больше подъездов связано с участком по расчёту. Нажмите на линию, чтобы увидеть маршрут.'
         : 'В пределах ' + distance + ' по пешеходной сети подходов ДТС и тротуаров ОДХ к метро не найдено.';
       datasets = { dts, odh };
+      subToggles.dts.checked = dts.features.length > 0;
+      subToggles.dts.disabled = !dts.features.length;
+      subToggles.odh.checked = odh.features.length > 0;
+      subToggles.odh.disabled = !odh.features.length;
       toggle.disabled = false;
       draw();
     } catch (error) {
@@ -314,19 +368,21 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
   stationSelect.addEventListener('change', draw);
   directionSelect.addEventListener('change', draw);
   return {
+    clearSelection,
     setVisible(value) {
       visible = Boolean(value);
       root.hidden = !visible;
-      if (visible) load();
-      else {
+      if (visible) {
+        load();
+        renderLayerTotal();
+      } else {
         request?.abort();
         request = null;
         toggle.checked = false;
-        subToggles.dts.checked = true;
-        subToggles.odh.checked = true;
+        subToggles.dts.checked = !datasets || datasets.dts.features.length > 0;
+        subToggles.odh.checked = !datasets || datasets.odh.features.length > 0;
         draw();
       }
-      renderLayerTotal();
     },
   };
 };

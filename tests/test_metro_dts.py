@@ -51,12 +51,12 @@ def test_routing_respects_direction_limit_and_disconnected_paths():
     assert not metro.surface({"bridge": "yes"})
 
 
-def test_walk_limit_includes_door_connection_and_accepts_exactly_500_m():
+def test_walk_limit_includes_door_connection_and_accepts_exactly_1000_m():
     stops = {"Станция": {1: ("1", "entrance", None), 2: ("2", "exit", None)}}
-    fwd = {3: {1: 490}, 2: {3: 490}}
-    rev = {1: {3: 490}, 3: {2: 490}}
+    fwd = {3: {1: 990}, 2: {3: 990}}
+    rev = {1: {3: 990}, 3: {2: 990}}
     starts = [(3, 10), (3, 10.01)]
-    assert list(metro.journeys(stops, starts, fwd, rev, 500)) == [
+    assert list(metro.journeys(stops, starts, fwd, rev, 1000)) == [
         (0, "Станция", "to", [3, 1]), (0, "Станция", "from", [3, 2])]
 
 
@@ -65,6 +65,69 @@ def test_transverse_or_parallel_nearby_way_is_not_a_match():
     assert not list(metro.matches(LineString([(5, -10), (5, 15)]), area))
     assert not list(metro.matches(LineString([(0, 2.1), (20, 2.1)]), area))
     assert list(metro.matches(LineString([(-5, 1), (35, 1)]), area))[0].length == 20
+
+
+def test_matches_caps_wide_tpu_threshold_without_allowing_short_crossings():
+    plaza = box(0, 0, 20, 20)
+    # 1.8 * 2S/P = 18 м: без ограничения (ДТС) проход 10 м отсекается, с порогом 8 м (ОДХ/ТПУ) — засчитывается.
+    walk_10m = LineString([(0, 10), (10, 10)])
+    walk_5m = LineString([(0, 10), (5, 10)])
+    assert not list(metro.matches(walk_10m, plaza))
+    assert list(metro.matches(walk_10m, plaza, max_min_length=8.0))[0].length == 10
+    assert not list(metro.matches(walk_5m, plaza, max_min_length=8.0))
+
+
+def test_connect_indoor_vestibules_joins_multi_segment_gate_and_excludes_unrelated_mall():
+    entries = {1: ("1", None, None)}
+    indoor_fwd = {1: {2: 15.0}, 2: {1: 15.0, 3: 20.0}, 3: {2: 20.0}, 10: {11: 12.0}, 11: {10: 12.0}}
+    indoor_rev = {2: {1: 15.0, 3: 20.0}, 1: {2: 15.0}, 3: {2: 20.0}, 11: {10: 12.0}, 10: {11: 12.0}}
+    fwd, rev = {3: {4: 5.0}}, {4: {3: 5.0}}
+    metro.connect_indoor_vestibules(entries, indoor_fwd, indoor_rev, fwd, rev, max_dist_m=80.0)
+    assert fwd[1][2] == 15.0 and fwd[2][3] == 20.0 and rev[3][2] == 20.0
+    assert 10 not in fwd and 11 not in fwd
+
+
+def test_origins_deduplicates_exact_duplicate_door_coordinates():
+    doors = [geo.Point(5.0, 1.0), geo.Point(5.0, 1.0), geo.Point(15.0, 1.0)]
+    coords = {1: (0.0, 0.0), 2: (20.0, 0.0)}
+    ground = {(1, 2)}
+    fwd, rev = {1: {2: 20.0}, 2: {1: 20.0}}, {2: {1: 20.0}, 1: {2: 20.0}}
+    on_foot = {(1, 2)}
+    empty_tree = geo.STRtree([])
+    starts, registered = metro.origins(
+        doors, set(), coords, ground, (empty_tree, empty_tree), box(-10, -10, 30, 10),
+        fwd, rev, on_foot,
+    )
+    assert registered == 2 and len(starts) == 2
+
+
+def test_serialize_splits_overlapping_branches_into_disjoint_segments():
+    coords = {1: (400000.0, 6180000.0), 2: (400100.0, 6180000.0)}
+    entries = {10: ("1", None, None), 20: ("2", None, None)}
+    groups = {
+        ("Станция", "to", 10): {
+            "origins": {1, 2},
+            "parts": {LineString([(400000.0, 6180000.0), (400080.0, 6180000.0)])},
+            "witness": (1, 2),
+        },
+        ("Станция", "from", 20): {
+            "origins": {2, 3},
+            "parts": {LineString([(400020.0, 6180000.0), (400100.0, 6180000.0)])},
+            "witness": (1, 2),
+        },
+    }
+    feat, merged = metro.serialize(
+        123, groups, coords, entries,
+        prefix="metro-dts-odh-", id_field="sidewalkId",
+        extra={"objectType": "Примыкающий к ПЧ", "address": "Тест"},
+    )
+    p = feat["properties"]
+    assert abs(merged.length - 100.0) < 0.1
+    assert abs(p["lengthM"] - 100.0) < 0.1
+    assert abs(sum(p["branchLengths"]) - p["lengthM"]) < 0.3
+    for link in p["links"]:
+        link_len = sum(p["branchLengths"][i] for i in link["lines"])
+        assert abs(link_len - 80.0) < 0.3
 
 
 def check_no_loops(route):
@@ -96,8 +159,19 @@ def test_routes_match_dts_and_end_at_real_metro_gates():
     slugs = {p.parent.name for p in (DISTRICTS / "layers").glob("*/boundary.geojson")}
     assert {p.stem for p in OUT.glob("*.geojson")} == slugs == set(stats["districts"])
     assert stats["inputPaths"] == 11944 and stats["inputEntrances"] == 10035
-    assert stats["limitM"] == 500
+    assert stats["limitM"] == 1000
     assert not stats["unassignedGates"]
+    parks = [metro.clean_polygon(f["geometry"]) for f in metro.read_features(
+        ROOT / "projects/pedestrian-paths/work/dts-preview/parks-osm.geojson")]
+    excluded_m = list(parks)
+    boundaries_m = {}
+    for slug in slugs:
+        b = metro.read_features(DISTRICTS / "layers" / slug / "boundary.geojson")[0]
+        boundaries_m[slug] = metro.clean_polygon(b["geometry"])
+        for kind in ("odh", "dp", "sp"):
+            excluded_m.extend(metro.clean_polygon(f["geometry"]) for f in metro.read_features(
+                DISTRICTS / "layers" / slug / f"{kind}.geojson"))
+    excluded_tree_m = geo.STRtree(excluded_m)
     gates = {(name, g["id"]): g for name, row in stats["stations"].items() for g in row["gates"]}
     seen = set()
     for slug in slugs:
@@ -108,6 +182,8 @@ def test_routes_match_dts_and_end_at_real_metro_gates():
         assert len(fc["features"]) == expected["count"]
         registry = {str(f["properties"]["id"]): f for f in metro.read_features(
             DISTRICTS / "layers" / slug / "paths.geojson")}
+        boundary_m = boundaries_m[slug].buffer(0.15)
+        geo.prepare(boundary_m)
         for feature in fc["features"]:
             p = feature["properties"]
             assert p["pathId"] not in seen and p["origins"] > 0
@@ -118,7 +194,12 @@ def test_routes_match_dts_and_end_at_real_metro_gates():
             assert source["properties"]["district"] == fc["district"]
             # Допуск на округление выходного WGS84 до семи знаков.
             area = shape(source["geometry"]).buffer(0)
-            assert area.buffer(0.0000002).covers(shape(feature["geometry"]))
+            geom_ll = shape(feature["geometry"])
+            assert area.buffer(0.0000002).covers(geom_ll)
+            geom_m = geo.union_all(list(metro.project(feature["geometry"]).geoms))
+            assert boundary_m.covers(geom_m)
+            for idx in excluded_tree_m.query(geom_m, predicate="intersects"):
+                assert geom_m.intersection(excluded_m[idx]).length <= 0.5
             lines = feature["geometry"]["coordinates"]
             assert lines and all(len(set(map(tuple, line))) >= 2 for line in lines)
             assert {i for link in p["links"] for i in link["lines"]} == set(range(len(lines)))
@@ -143,14 +224,28 @@ def test_odh_id_matching_handles_single_and_ambiguous_overlaps():
         ("a", "1001", box(0, 0, 100, 10)),
         ("a", "1002", box(0, 0, 100, 10)),
         ("b", "2001", box(200, 0, 300, 10)),
+        ("b", "2002", box(300, 0, 400, 10)),
     ]
     tree = geo.STRtree([poly for _, _, poly in odh_items])
-    # Однозначное попадание в один контур ОДХ.
+    # Однозначное попадание в один контур ОДХ (>=90%).
     oid, cands = metro.match_odh_id(LineString([(210, 5), (290, 5)]), odh_items, tree)
     assert oid == "2001" and cands == []
     # Перекрытие двух контуров ОДХ — фиктивный выбор одного ID запрещён.
     oid2, cands2 = metro.match_odh_id(LineString([(10, 5), (90, 5)]), odh_items, tree)
     assert oid2 is None and set(cands2) == {"1001", "1002"}
+    # Стык двух контуров ОДХ (70% / 30%, ниже порога 90%) — тоже без фиктивного выбора одного ID.
+    oid3, cands3 = metro.match_odh_id(LineString([(230, 5), (330, 5)]), odh_items, tree)
+    assert oid3 is None and cands3 == ["2001", "2002"]
+
+
+def test_clean_polygon_recovers_self_intersecting_bowtie():
+    bowtie = {"type": "Polygon", "coordinates": [[
+        [37.5000, 55.8000], [37.5010, 55.8010],
+        [37.5010, 55.8000], [37.5000, 55.8010],
+        [37.5000, 55.8000],
+    ]]}
+    cleaned = metro.clean_polygon(bowtie)
+    assert cleaned.is_valid and cleaned.area > 0
 
 
 def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
@@ -158,24 +253,29 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
     slugs = {p.parent.name for p in (DISTRICTS / "layers").glob("*/boundary.geojson")}
     assert {p.stem for p in ODH_OUT.glob("*.geojson")} == slugs == set(stats["districts"])
     assert stats["inputPaths"] == 15282 and stats["inputEntrances"] == 10035
-    assert stats["limitM"] == 500
+    assert stats["limitM"] == 1000
     assert not stats["unassignedGates"]
     assert stats["districts"]["molzhaninovskiy"]["count"] == 0
     assert stats["uniqueOdhIds"] > 0 and stats["totalLengthM"] > 0
 
-    # Загружаем все контуры ОДХ и границы районов для строгой пространственной проверки.
+    # Загружаем все контуры ОДХ, площадки ДП/СП и границы районов для строгой пространственной проверки.
     odh_by_id = {}
     odh_polys_ll = []
+    dpsp_m = []
     boundaries_ll = {}
     for slug in slugs:
         b = metro.read_features(DISTRICTS / "layers" / slug / "boundary.geojson")[0]
         boundaries_ll[slug] = shape(b["geometry"]).buffer(0)
+        for kind in ("dp", "sp"):
+            dpsp_m.extend(metro.clean_polygon(f["geometry"]) for f in metro.read_features(
+                DISTRICTS / "layers" / slug / f"{kind}.geojson"))
         for f in metro.read_features(DISTRICTS / "layers" / slug / "odh.geojson"):
             oid = str(f["properties"]["id"])
             poly_ll = shape(f["geometry"]).buffer(0)
-            odh_by_id[oid] = metro.project(f["geometry"]).buffer(0)
+            odh_by_id[oid] = metro.clean_polygon(f["geometry"])
             odh_polys_ll.append(poly_ll)
     odh_tree_ll = geo.STRtree(odh_polys_ll)
+    dpsp_tree_m = geo.STRtree(dpsp_m)
 
     gates = {(name, g["id"]): g for name, row in stats["stations"].items() for g in row["gates"]}
     seen = set()
@@ -216,10 +316,12 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
             assert sw_area.buffer(0.0000002).covers(geom_ll)
             # 2. В пределах границы района.
             assert boundary_ll.covers(geom_ll)
-            # 3. В пределах полигонов ОДХ.
+            # 3. В пределах полигонов ОДХ и вне площадок ДП/СП.
             odh_idx = odh_tree_ll.query(geom_ll, predicate="intersects")
             assert len(odh_idx) > 0
             assert geo.union_all([odh_polys_ll[i] for i in odh_idx]).buffer(0.0000005).covers(geom_ll)
+            for idx in dpsp_tree_m.query(geom_m, predicate="intersects"):
+                assert geom_m.intersection(dpsp_m[idx]).length <= 0.5
             # Если установлен ID ОДХ — он реальный и покрывает >=90% участка.
             if p.get("odhId") is not None:
                 assert p["odhId"] in odh_by_id
@@ -234,6 +336,7 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
             assert lines and all(len(set(map(tuple, line))) >= 2 for line in lines)
             assert len(p["branchLengths"]) == len(lines)
             assert geom_m.length >= 4.0 and abs(p["lengthM"] - geom_m.length) < 0.5
+            assert abs(sum(p["branchLengths"]) - p["lengthM"]) <= 0.2 * len(p["branchLengths"]) + 0.5
             assert {i for link in p["links"] for i in link["lines"]} == set(range(len(lines)))
 
             for link in p["links"]:
@@ -252,5 +355,5 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
                 assert any(corridor.intersection(LineString(lines[i])).length > 0.00002
                            for i in link["lines"])
     assert len(seen) == stats["total"] > 0
-    # В пределах 500 м есть маршруты через границу Головинского района.
+    # В пределах 1 000 м есть маршруты через границу Головинского района.
     assert ("golovinskiy", "Водный стадион") in cross_district
