@@ -71,7 +71,7 @@
       constructor(container, props, children = []) {
         this.container = container; this.props = props;
         this.features = new Map(); this.children = new Set(); this.listeners = new Set(); this.seq = 0;
-        this.dirtyBase = true; this.dirtyLines = true;
+        this.dirtyBase = true; this.dirtyMetro = true; this.dirtyLines = true;
         this.cartoPending = Boolean(carto);
         this.impl = new gl.Map({
           container, center: props.location?.center ?? [37.5,55.84],
@@ -230,41 +230,53 @@
         }
         if (m.getSource('sao-features')) return;
         m.addSource('sao-features', { type: 'geojson', data: collection() });
+        m.addSource('sao-metro', { type: 'geojson', data: collection() });
         m.addSource('sao-lines', { type: 'geojson', data: collection() });
         m.addLayer({ id: 'sao-fill', type: 'fill', source: 'sao-features', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get','fill'], 'fill-opacity': ['get','fillOpacity'] } });
         m.addLayer({ id: 'sao-polygon-line', type: 'line', source: 'sao-features', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': ['get','stroke'], 'line-width': ['get','width'], 'line-opacity': ['get','strokeOpacity'] } });
+        m.addLayer({ id: 'sao-metro-fill', type: 'fill', source: 'sao-metro', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get','fill'], 'fill-opacity': ['get','fillOpacity'] } });
+        m.addLayer({ id: 'sao-metro-line', type: 'line', source: 'sao-metro', filter: ['==', ['geometry-type'], 'Polygon'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get','stroke'], 'line-width': ['get','width'], 'line-opacity': ['get','strokeOpacity'] } });
         m.addLayer({ id: 'sao-line', type: 'line', source: 'sao-lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get','stroke'], 'line-width': ['get','width'], 'line-opacity': ['get','strokeOpacity'] } });
         m.addLayer({ id: 'sao-point', type: 'circle', source: 'sao-features', filter: ['==',['geometry-type'],'Point'], paint: { 'circle-color': ['get','fill'], 'circle-radius': 5, 'circle-stroke-color': ['get','stroke'], 'circle-stroke-width': 1 } });
         this.dirtyBase = true;
+        this.dirtyMetro = true;
         this.dirtyLines = true;
         this.schedule();
       }
-      isLineFeature(obj) {
+      sourceKind(obj) {
         const type = obj?.props?.geometry?.type;
-        return type === 'LineString' || type === 'MultiLineString';
+        if (type === 'LineString' || type === 'MultiLineString') return 'lines';
+        if ((type === 'Polygon' || type === 'MultiPolygon') && String(obj?.props?.id || '').startsWith('metro-dts-')) return 'metro';
+        return 'base';
       }
       schedule(kind) {
         if (kind === 'lines') this.dirtyLines = true;
+        else if (kind === 'metro') this.dirtyMetro = true;
         else if (kind === 'base') this.dirtyBase = true;
-        else { this.dirtyBase = true; this.dirtyLines = true; }
+        else { this.dirtyBase = true; this.dirtyMetro = true; this.dirtyLines = true; }
         if (this.frame) return;
         this.frame = requestAnimationFrame(() => {
           this.frame = 0;
           const baseSource = this.impl.getSource('sao-features');
+          const metroSource = this.impl.getSource('sao-metro');
           const lineSource = this.impl.getSource('sao-lines');
-          if (!baseSource && !lineSource) return;
+          if (!baseSource && !metroSource && !lineSource) return;
           const updateBase = this.dirtyBase && !!baseSource;
+          const updateMetro = this.dirtyMetro && !!metroSource;
           const updateLines = this.dirtyLines && !!lineSource;
-          if (!updateBase && !updateLines) return;
+          if (!updateBase && !updateMetro && !updateLines) return;
           this.dirtyBase = this.dirtyBase && !updateBase;
+          this.dirtyMetro = this.dirtyMetro && !updateMetro;
           this.dirtyLines = this.dirtyLines && !updateLines;
-          const baseFeatures = updateBase ? [] : null;
-          const lineFeatures = updateLines ? [] : null;
+          const buckets = {
+            base: updateBase ? [] : null,
+            metro: updateMetro ? [] : null,
+            lines: updateLines ? [] : null,
+          };
           for (const [id, obj] of this.features) {
             const p = obj.props, style = p.style ?? {}, stroke = style.stroke?.[0] ?? {};
             if (!p.geometry) continue;
-            const isLine = this.isLineFeature(obj);
-            const target = isLine ? lineFeatures : baseFeatures;
+            const target = buckets[this.sourceKind(obj)];
             if (!target) continue;
             target.push({ type: 'Feature', id, geometry: p.geometry, properties: {
               fallbackId: id, fill: style.fill ?? '#3388ff', fillOpacity: style.fillOpacity ?? 0.2,
@@ -272,8 +284,9 @@
               strokeOpacity: stroke.opacity ?? 1
             } });
           }
-          if (baseFeatures) baseSource.setData({ type: 'FeatureCollection', features: baseFeatures });
-          if (lineFeatures) lineSource.setData({ type: 'FeatureCollection', features: lineFeatures });
+          if (buckets.base) baseSource.setData({ type: 'FeatureCollection', features: buckets.base });
+          if (buckets.metro) metroSource.setData({ type: 'FeatureCollection', features: buckets.metro });
+          if (buckets.lines) lineSource.setData({ type: 'FeatureCollection', features: buckets.lines });
         });
       }
       pickInteractive(point, tolerance = 6) {
@@ -281,8 +294,12 @@
         if (!m.getLayer('sao-fill')) return null;
         const bbox = [[point.x - tolerance, point.y - tolerance], [point.x + tolerance, point.y + tolerance]];
         const nearLayers = ['sao-point', 'sao-line'].filter(id => m.getLayer(id));
+        const metroFill = m.getLayer('sao-metro-fill') ? m.queryRenderedFeatures(point, { layers: ['sao-metro-fill'] }) : [];
+        const metroEdge = m.getLayer('sao-metro-line') ? m.queryRenderedFeatures(bbox, { layers: ['sao-metro-line'] }) : [];
         const hits = [
           ...(nearLayers.length ? m.queryRenderedFeatures(bbox, { layers: nearLayers }) : []),
+          ...metroFill,
+          ...metroEdge,
           ...m.queryRenderedFeatures(point, { layers: ['sao-fill'] }),
         ];
         return hits
@@ -310,7 +327,7 @@
         else if (child instanceof YMapFeature) {
           child.fallbackId = ++this.seq;
           this.features.set(child.fallbackId, child);
-          this.schedule(this.isLineFeature(child) ? 'lines' : 'base');
+          this.schedule(this.sourceKind(child));
         }
         return this;
       }
@@ -320,7 +337,7 @@
         else if (child instanceof YMapListener) this.listeners.delete(child);
         else if (child instanceof YMapFeature) {
           this.features.delete(child.fallbackId);
-          this.schedule(this.isLineFeature(child) ? 'lines' : 'base');
+          this.schedule(this.sourceKind(child));
         }
         return this;
       }

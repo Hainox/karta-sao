@@ -41,12 +41,13 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     card.hidden = true;
   }
 
-  function addLine(items, id, coordinates, color, width, opacity, onClick) {
+  function addLine(items, id, coordinates, color, width, opacity, onClick, zIndex = 60) {
     const child = new api.YMapFeature({
       id,
       geometry: { type: 'LineString', coordinates },
       style: {
         stroke: [{ color, width, opacity }],
+        zIndex,
         interactive: !!onClick,
         cursor: onClick ? 'pointer' : 'default',
       },
@@ -54,6 +55,37 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     });
     map.addChild(child);
     items.push(child);
+  }
+
+  function addPolygon(items, id, geometry, color, fillOpacity, strokeWidth, strokeOpacity, zIndex, onClick) {
+    const child = new api.YMapFeature({
+      id,
+      geometry,
+      style: {
+        fill: color,
+        fillOpacity,
+        stroke: [{ color, width: strokeWidth, opacity: strokeOpacity }],
+        zIndex,
+        interactive: !!onClick,
+        cursor: onClick ? 'pointer' : 'default',
+      },
+      onClick,
+    });
+    map.addChild(child);
+    items.push(child);
+  }
+
+  function buildPolygonMap(list) {
+    const index = new Map();
+    if (!Array.isArray(list)) return index;
+    for (const item of list) {
+      const id = item?.properties?.id;
+      const type = item?.geometry?.type;
+      if (id != null && (type === 'Polygon' || type === 'MultiPolygon')) {
+        index.set(String(id), item);
+      }
+    }
+    return index;
   }
 
   function formatMeters(meters) {
@@ -264,12 +296,17 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     }
 
     let drawnTotal = 0;
-    // Сначала рисуем тротуары ОДХ, затем дворовые дорожки ДТС.
+    const polyMaps = {
+      dts: buildPolygonMap(paths?.()),
+      odh: buildPolygonMap(sidewalks?.()),
+    };
+    // Сначала рисуем полигоны тротуаров ОДХ, затем дворовых дорожек ДТС поверх них.
     for (const kind of ['odh', 'dts']) {
       const hasKind = datasets[kind].features.length > 0;
       subToggles[kind].disabled = !hasKind;
       const enabled = hasKind && subToggles[kind].checked;
       subToggles[kind].closest('label').classList.toggle('off', !enabled);
+      const idField = kind === 'odh' ? 'sidewalkId' : 'pathId';
       let matched = 0;
       for (const feature of datasets[kind].features) {
         const p = feature.properties;
@@ -282,11 +319,28 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         const originsForWidth = links.length === 1 && Number(links[0].origins) > 0
           ? Number(links[0].origins)
           : p.origins;
-        const width = 4 + Math.min(5, Math.log2(originsForWidth));
-        const opacity = kind === 'odh' ? 0.92 : 0.94;
-        for (const i of indices) {
-          addLine(lines, feature.id + '-' + i, feature.geometry.coordinates[i],
-            COLOR[kind], width, opacity, () => showCard(kind, feature, links, indices));
+        const logDemand = Math.log2(originsForWidth);
+        const onClick = () => showCard(kind, feature, links, indices);
+        const source = polyMaps[kind].get(String(p[idField]));
+        if (source) {
+          const fillOpacity = Number((kind === 'odh'
+            ? 0.36 + Math.min(0.28, logDemand * 0.055)
+            : 0.44 + Math.min(0.28, logDemand * 0.055)).toFixed(3));
+          const strokeWidth = Number((kind === 'odh'
+            ? 1.8 + Math.min(2.8, logDemand * 0.55)
+            : 2.0 + Math.min(3.0, logDemand * 0.6)).toFixed(2));
+          const strokeOpacity = kind === 'odh' ? 0.92 : 0.96;
+          const zIndex = kind === 'odh' ? 40 : 50;
+          addPolygon(lines, feature.id, source.geometry, COLOR[kind],
+            fillOpacity, strokeWidth, strokeOpacity, zIndex, onClick);
+        } else {
+          const width = 4 + Math.min(5, logDemand);
+          const opacity = kind === 'odh' ? 0.92 : 0.94;
+          const zIndex = kind === 'odh' ? 40 : 50;
+          for (const i of indices) {
+            addLine(lines, feature.id + '-' + i, feature.geometry.coordinates[i],
+              COLOR[kind], width, opacity, onClick, zIndex);
+          }
         }
       }
       subCounts[kind].textContent = matched;
@@ -342,7 +396,7 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
       for (const el of filterLabels) el.hidden = !stations.size;
       const distance = dts.limitM.toLocaleString('ru-RU') + ' м';
       note.textContent = stations.size
-        ? 'До ' + distance + ' пешком от подъезда до метро или обратно. Чем толще линия, тем больше подъездов связано с участком по расчёту. Нажмите на линию, чтобы увидеть маршрут.'
+        ? 'До ' + distance + ' пешком от подъезда до метро или обратно. Подсвечены полигоны дорожек и тротуаров АСУ ОДС: чем насыщеннее заливка и толще контур, тем больше подъездов связано с участком. Нажмите на участок, чтобы увидеть маршрут.'
         : 'В пределах ' + distance + ' по пешеходной сети подходов ДТС и тротуаров ОДХ к метро не найдено.';
       datasets = { dts, odh };
       subToggles.dts.checked = dts.features.length > 0;

@@ -65,18 +65,30 @@ test('ДТС и ОДХ — независимые переключатели, ф
   await expect(box.locator('[data-count="odh"]')).toHaveText(String(expectedOdh));
   await expect(masterCount).toHaveText(String(expectedTotal));
 
-  // Независимое выключение ДТС: на карте остаются только бирюзовые линии ОДХ.
+  // Независимое выключение ДТС: на карте остаются только бирюзовые полигоны ОДХ.
   await dtsToggle.uncheck();
   await expect(masterCount).toHaveText(String(expectedOdh));
-  const odhOnlyColors = await page.evaluate(() => [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))]);
-  expect(odhOnlyColors).toEqual(['#00838f']);
+  const odhCheck = await page.evaluate(() => ({
+    colors: [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))],
+    fills: [...new Set([...metroFeatures.values()].map(f => f.style.fill))],
+    types: [...new Set([...metroFeatures.values()].map(f => f.geometry.type))],
+  }));
+  expect(odhCheck.colors).toEqual(['#00838f']);
+  expect(odhCheck.fills).toEqual(['#00838f']);
+  expect(odhCheck.types.every(t => t === 'Polygon' || t === 'MultiPolygon')).toBe(true);
 
-  // Независимое выключение ОДХ при включённом ДТС: только малиновые линии ДТС.
+  // Независимое выключение ОДХ при включённом ДТС: только малиновые полигоны ДТС.
   await dtsToggle.check();
   await odhToggle.uncheck();
   await expect(masterCount).toHaveText(String(expectedDts));
-  const dtsOnlyColors = await page.evaluate(() => [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))]);
-  expect(dtsOnlyColors).toEqual(['#c2185b']);
+  const dtsCheck = await page.evaluate(() => ({
+    colors: [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))],
+    fills: [...new Set([...metroFeatures.values()].map(f => f.style.fill))],
+    types: [...new Set([...metroFeatures.values()].map(f => f.geometry.type))],
+  }));
+  expect(dtsCheck.colors).toEqual(['#c2185b']);
+  expect(dtsCheck.fills).toEqual(['#c2185b']);
+  expect(dtsCheck.types.every(t => t === 'Polygon' || t === 'MultiPolygon')).toBe(true);
 
   // При лимите 1 000 м в Аэропорте есть тротуары к «Динамо» (без ДТС), а к «ЦСКА» подходов нет.
   await odhToggle.check();
