@@ -512,293 +512,16 @@ def find_paths(areas, trips, coords, on_foot, *, max_min_length=None):
     return found
 
 
-def _middle(edge):
-    a, b = edge
-    return ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
-
-
-def polygon_axis_graph(poly):
-    """Построить осевой граф (медиальную ось) строго внутри полигона АСУ ОДС.
-
-    Использует ограниченную триангуляцию Делоне по уплотнённому контуру (шаг 4 м),
-    отсекает короткие шумовые отростки в углах, сохраняя основные ветви.
-    """
-    if poly.geom_type != "Polygon" or poly.is_empty or poly.area <= 0:
-        return {}
-    dense = geo.segmentize(poly, max_segment_length=4.0)
-    try:
-        tris = list(geo.constrained_delaunay_triangles(dense).geoms)
-    except Exception:
-        tris = list(geo.constrained_delaunay_triangles(poly).geoms)
-    if not tris:
-        return {}
-    edges_per_tri = []
-    counts = defaultdict(int)
-    for tri in tris:
-        ring = list(tri.exterior.coords)
-        sides = [tuple(sorted((a, b))) for a, b in zip(ring, ring[1:])]
-        edges_per_tri.append(sides)
-        for side in sides:
-            counts[side] += 1
-    graph = defaultdict(dict)
-
-    def join(a, b):
-        if a != b:
-            w = math.dist(a, b)
-            if w > 1e-6:
-                graph[a][b] = graph[b][a] = w
-
-    for tri, sides in zip(tris, edges_per_tri):
-        inner = [_middle(e) for e in sides if counts[e] == 2]
-        if len(inner) == 2:
-            join(inner[0], inner[1])
-        elif len(inner) == 3:
-            c = tri.centroid.coords[0]
-            if poly.covers(Point(c)):
-                for m in inner:
-                    join(m, c)
-            else:
-                join(inner[0], inner[1])
-                join(inner[1], inner[2])
-        elif len(inner) == 1:
-            outer = sorted((e for e in sides if counts[e] == 1), key=lambda e: math.dist(*e))
-            join(inner[0], _middle(outer[0]))
-    if not graph:
-        return {}
-
-    width = 2.0 * poly.area / max(poly.length, 1e-6)
-    prune_limit = max(2.5, min(6.0, 1.2 * width))
-    changed = True
-    while changed:
-        changed = False
-        for leaf in list(graph):
-            if len(graph.get(leaf, {})) != 1:
-                continue
-            prev, cur, branch, length = None, leaf, [], 0.0
-            while True:
-                ahead = [v for v in graph[cur] if v != prev]
-                if len(ahead) != 1:
-                    break
-                nxt = ahead[0]
-                length += graph[cur][nxt]
-                branch.append(cur)
-                prev, cur = cur, nxt
-            if len(graph.get(cur, {})) >= 3 and length < prune_limit:
-                del graph[cur][prev]
-                for v in branch:
-                    graph.pop(v, None)
-                changed = True
-    return graph
-
-
-def _dir_angle_diff(seg_a, seg_b):
-    ax, ay = seg_a[1][0] - seg_a[0][0], seg_a[1][1] - seg_a[0][1]
-    bx, by = seg_b[1][0] - seg_b[0][0], seg_b[1][1] - seg_b[0][1]
-    la, lb = math.hypot(ax, ay), math.hypot(bx, by)
-    if la < 1e-9 or lb < 1e-9:
-        return 0.0
-    cos_t = abs((ax * bx + ay * by) / (la * lb))
-    return math.degrees(math.acos(min(1.0, max(0.0, cos_t))))
-
-
-def smooth_line_in_polygon(line, area, iterations=3, simplify_tol=0.45):
-    """Сгладить пилообразность триангуляции, сохраняя концы и строгое попадание в area."""
-    coords = list(line.coords)
-    if len(coords) <= 2 or area is None:
-        return line
-    cur = coords
-    for _ in range(iterations):
-        nxt = [cur[0]]
-        for i in range(1, len(cur) - 1):
-            px, py = cur[i - 1]
-            cx, cy = cur[i]
-            nx, ny = cur[i + 1]
-            cand = (0.25 * px + 0.5 * cx + 0.25 * nx, 0.25 * py + 0.5 * cy + 0.25 * ny)
-            nxt.append(cand)
-        nxt.append(cur[-1])
-        cand_line = LineString(nxt)
-        if cand_line.is_simple and area.covers(cand_line):
-            cur = nxt
-        else:
-            break
-    smoothed = LineString(cur)
-    simplified = smoothed.simplify(simplify_tol, preserve_topology=True)
-    if len(set(simplified.coords)) >= 2 and simplified.is_simple and area.covers(simplified):
-        return simplified
-    if len(set(smoothed.coords)) >= 2 and smoothed.is_simple and area.covers(smoothed):
-        return smoothed
-    return line
-
-
-def align_link_to_polygon(area, raw_parts, witness_route_m, axis_cache):
-    """Привязать совпавшие OSM-отрезки к чистой осевой линии полигона АСУ ОДС.
-
-    Убирает смещение OSM на газон, разрывы при выходе OSM за край узкой дорожки
-    и короткие висящие обрубки на перекрёстках.
-    """
-    result = []
-    for part_idx, part in enumerate(geo.get_parts(area)):
-        if part.geom_type != "Polygon" or part.is_empty or part.area <= 0:
-            continue
-        matched_here = [p for p in raw_parts if p.intersects(part.buffer(0.05))]
-        if not matched_here:
-            continue
-        width = 2.0 * part.area / max(part.length, 1e-6)
-        if width > 12.0:
-            merged_raw = geo.line_merge(geo.union_all(matched_here))
-            for ln in geo.get_parts(merged_raw):
-                if ln.geom_type == "LineString" and ln.length >= 4.0:
-                    result.append(ln)
-            continue
-        if part_idx not in axis_cache:
-            axis_cache[part_idx] = polygon_axis_graph(part)
-        graph = axis_cache[part_idx]
-        if not graph:
-            merged_raw = geo.line_merge(geo.union_all(matched_here))
-            for ln in geo.get_parts(merged_raw):
-                if ln.geom_type == "LineString" and ln.length >= 4.0:
-                    result.append(ln)
-            continue
-
-        ref_geoms = list(matched_here)
-        if witness_route_m is not None:
-            near_witness = witness_route_m.intersection(part.buffer(max(3.5, width)))
-            for g in geo.get_parts(near_witness):
-                if g.geom_type == "LineString" and g.length > 0.5:
-                    ref_geoms.append(g)
-        ref_union = geo.union_all(ref_geoms)
-        route_segs = []
-        for g in geo.get_parts(ref_union):
-            if g.geom_type == "LineString":
-                for a, b in pairwise(g.coords):
-                    if math.dist(a, b) > 0.05:
-                        route_segs.append((LineString((a, b)), (a, b)))
-        if not route_segs:
-            continue
-        seg_tree = geo.STRtree([s[0] for s in route_segs])
-        max_dist = max(2.8, 0.65 * width + 2.0)
-
-        active_edges = set()
-        for u, nbrs in graph.items():
-            for v in nbrs:
-                if u >= v:
-                    continue
-                mid = Point((u[0] + v[0]) * 0.5, (u[1] + v[1]) * 0.5)
-                near_idx = seg_tree.query(mid, predicate="dwithin", distance=max_dist)
-                if not len(near_idx):
-                    continue
-                best_d, best_pair = math.inf, None
-                for idx in near_idx:
-                    d = mid.distance(route_segs[idx][0])
-                    if d < best_d:
-                        best_d, best_pair = d, route_segs[idx][1]
-                if best_pair is not None:
-                    angle = _dir_angle_diff((u, v), best_pair)
-                    if angle <= 58.0 or best_d <= max(0.8, 0.35 * width):
-                        active_edges.add((u, v))
-        if not active_edges:
-            merged_raw = geo.line_merge(geo.union_all(matched_here))
-            for ln in geo.get_parts(merged_raw):
-                if ln.geom_type == "LineString" and ln.length >= 4.0:
-                    result.append(ln)
-            continue
-
-        # Соединяем короткие разрывы (<= 10 м) вдоль осевого графа одного полигона.
-        active_nodes = {n for e in active_edges for n in e}
-        adj = defaultdict(set)
-        for u, v in active_edges:
-            adj[u].add(v)
-            adj[v].add(u)
-        comp_id = {}
-        cid = 0
-        for node in active_nodes:
-            if node in comp_id:
-                continue
-            stack = [node]
-            comp_id[node] = cid
-            while stack:
-                x = stack.pop()
-                for y in adj[x]:
-                    if y not in comp_id:
-                        comp_id[y] = cid
-                        stack.append(y)
-            cid += 1
-        if cid > 1:
-            for src in sorted(active_nodes):
-                dists = {src: 0.0}
-                parent = {}
-                q = [(0.0, src)]
-                while q:
-                    d, u = heapq.heappop(q)
-                    if d != dists[u] or d > 10.0:
-                        continue
-                    if u != src and u in comp_id and comp_id[u] != comp_id[src]:
-                        cur = u
-                        while cur in parent:
-                            p = parent[cur]
-                            active_edges.add(tuple(sorted((p, cur))))
-                            cur = p
-                        break
-                    for v, w in graph[u].items():
-                        nd = d + w
-                        if nd <= 10.0 and nd < dists.get(v, math.inf):
-                            dists[v] = nd
-                            parent[v] = u
-                            heapq.heappush(q, (nd, v))
-
-        # Срезаем короткие висящие Т-обрубки на развилках (< max(4.5, 1.8*width)).
-        sub_adj = defaultdict(dict)
-        for u, v in active_edges:
-            w = math.dist(u, v)
-            sub_adj[u][v] = sub_adj[v][u] = w
-        stub_limit = max(4.5, min(7.5, 1.8 * width))
-        changed = True
-        while changed:
-            changed = False
-            for leaf in list(sub_adj):
-                if len(sub_adj.get(leaf, {})) != 1:
-                    continue
-                prev, cur, branch, length = None, leaf, [], 0.0
-                while True:
-                    ahead = [v for v in sub_adj[cur] if v != prev]
-                    if len(ahead) != 1:
-                        break
-                    nxt = ahead[0]
-                    length += sub_adj[cur][nxt]
-                    branch.append(cur)
-                    prev, cur = cur, nxt
-                if len(sub_adj.get(cur, {})) >= 3 and length < stub_limit:
-                    del sub_adj[cur][prev]
-                    for v in branch:
-                        sub_adj.pop(v, None)
-                    changed = True
-
-        edge_lines = [LineString((u, v)) for u, nbrs in sub_adj.items() for v in nbrs if u < v]
-        if not edge_lines:
-            continue
-        merged = geo.line_merge(geo.union_all(edge_lines))
-        kept = [ln for ln in geo.get_parts(merged) if ln.geom_type == "LineString" and ln.length >= 4.0]
-        if kept:
-            result.extend(kept)
-        else:
-            merged_raw = geo.line_merge(geo.union_all(matched_here))
-            for ln in geo.get_parts(merged_raw):
-                if ln.geom_type == "LineString" and ln.length >= 4.0:
-                    result.append(ln)
-    return result
-
-
 def to_wgs(line):
     return [[round(x, 7), round(y, 7)] for x, y in geo.transform(
         line, TO_LL, interleaved=False).coords]
 
 
-def serialize(key, groups, coords, entries, *, prefix="metro-dts-", id_field="pathId", extra=None, area=None):
+def serialize(key, groups, coords, entries, *, prefix="metro-dts-", id_field="pathId", extra=None):
     # Разбиваем все совпавшие участки на непересекающиеся атомарные отрезки и склеиваем
     # обратно отрезки с одинаковым набором связок, чтобы sum(branchLengths) == lengthM
     # выполнялось и целиком, и при любом фильтре по станции/направлению.
     sorted_items = sorted(groups.items())
-    axis_cache = {}
     link_unions = []
     link_buffers = []
     all_parts = []
@@ -806,11 +529,6 @@ def serialize(key, groups, coords, entries, *, prefix="metro-dts-", id_field="pa
     for _, item in sorted_items:
         origins.update(item["origins"])
         parts_sorted = sorted(item["parts"], key=lambda line: line.wkb)
-        if area is not None:
-            witness = LineString([coords[n] for n in item["witness"]])
-            aligned = align_link_to_polygon(area, parts_sorted, witness, axis_cache)
-            if aligned:
-                parts_sorted = aligned
         u = geo.union_all(parts_sorted)
         link_unions.append(u)
         link_buffers.append(u.buffer(0.05))
@@ -836,22 +554,15 @@ def serialize(key, groups, coords, entries, *, prefix="metro-dts-", id_field="pa
     link_lines = [[] for _ in sorted_items]
     for members, segs in sorted(by_membership.items()):
         merged_group = geo.line_merge(geo.union_all(segs))
-        for raw_line in geo.get_parts(merged_group):
-            if raw_line.geom_type != "LineString" or len(set(raw_line.coords)) < 2:
+        for line in geo.get_parts(merged_group):
+            if line.geom_type != "LineString" or len(set(line.coords)) < 2:
                 continue
-            pieces = [raw_line] if raw_line.is_simple else [
-                g for g in geo.get_parts(geo.line_merge(geo.union_all([raw_line])))
-                if g.geom_type == "LineString" and len(set(g.coords)) >= 2
-            ]
-            for line in pieces:
-                if area is not None:
-                    line = smooth_line_in_polygon(line, area)
-                branch_idx = len(branches)
-                branches.append(to_wgs(line))
-                branch_lengths.append(round(line.length, 1))
-                geom_parts.append(line)
-                for idx in members:
-                    link_lines[idx].append(branch_idx)
+            branch_idx = len(branches)
+            branches.append(to_wgs(line))
+            branch_lengths.append(round(line.length, 1))
+            geom_parts.append(line)
+            for idx in members:
+                link_lines[idx].append(branch_idx)
 
     evidence = []
     for idx, ((name, direction, gate), item) in enumerate(sorted_items):
@@ -928,7 +639,7 @@ def build(pbf, limit, destination, odh_destination=None, kind="all"):
             raise ValueError("Нет подтверждённых подходов ДТС. Проверьте географию и полноту PBF")
         grouped = defaultdict(list)
         for key, values in sorted(found.items()):
-            feature, _ = serialize(key, values, coords, entries, area=areas[key])
+            feature, _ = serialize(key, values, coords, entries)
             grouped[paths[key][0]].append(feature)
         write_dataset(destination, districts, grouped, found, stops, entries, fwd, rev, used,
                       meta, common_stats, len(paths))
@@ -955,7 +666,6 @@ def build(pbf, limit, destination, odh_destination=None, kind="all"):
                 key, values, coords, entries,
                 prefix="metro-dts-odh-", id_field="sidewalkId",
                 extra={"objectType": sw_meta["objectType"], "address": sw_meta["address"]},
-                area=areas[key],
             )
             odh_id, candidates = match_odh_id(geom_m, odh_items, odh_tree)
             if odh_id is not None:
