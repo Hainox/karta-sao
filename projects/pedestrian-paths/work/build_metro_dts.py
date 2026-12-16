@@ -73,6 +73,32 @@ def source_data():
     return districts, paths, doors
 
 
+def source_park_paths(districts):
+    """Загрузить пешеходные дорожки и тротуары парковых территорий (parent_type_id=40, source=dts)."""
+    parks = {}
+    for slug, (district, _) in districts.items():
+        for layer_name, allowed_type in (("paths", "Пешеходная дорожка"), ("sidewalks", "Тротуар")):
+            for f in read_features(LAYERS / slug / f"{layer_name}.geojson"):
+                p = f["properties"]
+                if (p.get("source") != "dts" or p.get("parent_type_id") != 40
+                        or p.get("object_type_name") != allowed_type):
+                    continue
+                if p["district"] != district or p["id"] in parks:
+                    raise ValueError(f"Проверьте принадлежность парковой дорожки {p['id']}")
+                polygon = clean_polygon(f["geometry"])
+                if polygon.is_empty:
+                    raise ValueError(f"Пустой контур парковой дорожки {p['id']}")
+                meta = {
+                    "objectType": p.get("object_type_name") or "",
+                    "address": p.get("parent_object_name") or "",
+                    "sourceLayer": layer_name,
+                }
+                parks[p["id"]] = (slug, polygon, meta)
+    if not parks:
+        raise ValueError("Не найдены исходные парковые дорожки")
+    return parks
+
+
 def source_sidewalks(districts):
     """Загрузить пешеходные тротуары ОДХ (type_id=14, parent_type_id=1, source=sidewalk) из 16 районов."""
     sidewalks = {}
@@ -438,16 +464,16 @@ def journeys(stops, starts, forward, reverse, limit):
                 yield origin, station, direction, path
 
 def masked_paths(paths, districts):
-    """Исключаем ОДХ, парки и площадки только из выделения ДТС, не из транзитного пути."""
-    parks = Path(__file__).parent / "dts-preview" / "parks-osm.geojson"
-    masks = [clean_polygon(f["geometry"]) for f in read_features(parks)]
+    """Исключаем ОДХ и площадки ДП/СП из выделения дорожек, сохраняя парковые территории."""
+    masks = []
     for slug in districts:
         for kind in ("odh", "dp", "sp"):
             masks.extend(clean_polygon(f["geometry"])
                          for f in read_features(LAYERS / slug / f"{kind}.geojson"))
     tree = geo.STRtree(masks)
     selected = {}
-    for key, (slug, area) in paths.items():
+    for key, item in paths.items():
+        slug, area = item[0], item[1]
         area = area.intersection(districts[slug][1])
         indexes = tree.query(area, predicate="intersects")
         if len(indexes):
@@ -610,7 +636,7 @@ def write_dataset(destination, districts, grouped, found, stops, entries, fwd, r
     print(f"Итого {len(found)}, узлов входа/выхода {len(doors_used)}")
 
 
-def build(pbf, limit, destination, odh_destination=None, kind="all"):
+def build(pbf, limit, destination, odh_destination=None, kind="all", parks_destination=None):
     import osmium as osm
 
     districts, paths, doors = source_data()
@@ -638,11 +664,41 @@ def build(pbf, limit, destination, odh_destination=None, kind="all"):
         if not found:
             raise ValueError("Нет подтверждённых подходов ДТС. Проверьте географию и полноту PBF")
         grouped = defaultdict(list)
+        total_length_m = 0.0
         for key, values in sorted(found.items()):
-            feature, _ = serialize(key, values, coords, entries)
+            feature, geom_m = serialize(key, values, coords, entries)
+            if geom_m is not None:
+                total_length_m += geom_m.length
             grouped[paths[key][0]].append(feature)
         write_dataset(destination, districts, grouped, found, stops, entries, fwd, rev, used,
-                      meta, common_stats, len(paths))
+                      meta, common_stats, len(paths), extra_stats={"totalLengthM": round(total_length_m, 1)})
+
+    if kind in ("all", "parks"):
+        print("--- Расчёт парковых дорожек ---")
+        parks_dest = parks_destination or (ROOT / "districts" / "metro-parks")
+        park_paths = source_park_paths(districts)
+        areas = masked_paths(park_paths, districts)
+        found = find_paths(areas, trips, coords, walk, max_min_length=8.0)
+        if not found:
+            raise ValueError("Нет подтверждённых парковых подходов. Проверьте географию и полноту PBF")
+        grouped = defaultdict(list)
+        total_length_m = 0.0
+        for key, values in sorted(found.items()):
+            slug, _, park_meta = park_paths[key]
+            feature, geom_m = serialize(
+                key, values, coords, entries,
+                prefix="metro-dts-park-", id_field="pathId",
+                extra={
+                    "objectType": park_meta["objectType"],
+                    "address": park_meta["address"],
+                    "sourceLayer": park_meta["sourceLayer"],
+                },
+            )
+            if geom_m is not None:
+                total_length_m += geom_m.length
+            grouped[slug].append(feature)
+        write_dataset(parks_dest, districts, grouped, found, stops, entries, fwd, rev, used,
+                      meta, common_stats, len(park_paths), extra_stats={"totalLengthM": round(total_length_m, 1)})
 
     if kind in ("all", "odh"):
         print("--- Расчёт тротуаров ОДХ ---")
@@ -704,9 +760,10 @@ if __name__ == "__main__":
     cli.add_argument("pbf", type=Path)
     cli.add_argument("--limit", type=int, default=1000, help="Максимальный путь от подъезда до метро в метрах")
     cli.add_argument("--out", type=Path, default=ROOT / "districts" / "metro-dts")
+    cli.add_argument("--parks-out", type=Path, default=ROOT / "districts" / "metro-parks")
     cli.add_argument("--odh-out", type=Path, default=ROOT / "districts" / "metro-odh")
-    cli.add_argument("--kind", choices=("all", "dts", "odh"), default="all")
+    cli.add_argument("--kind", choices=("all", "dts", "parks", "odh"), default="all")
     args = cli.parse_args()
     if args.limit <= 0:
         cli.error("--limit должен быть положительным")
-    build(args.pbf, args.limit, args.out, args.odh_out, args.kind)
+    build(args.pbf, args.limit, args.out, args.odh_out, args.kind, parks_destination=args.parks_out)

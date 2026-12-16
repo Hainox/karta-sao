@@ -196,7 +196,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
       <div class="hud-body"><div id="layerControls"></div>
         <div id="metroDts" hidden>
           <label class="layer-row off"><input type="checkbox" data-key="metro_dts" disabled>
-            <span class="swatch" style="background:linear-gradient(135deg,#c2185b 50%,#00838f 50%)"></span>
+            <span class="swatch" style="background:linear-gradient(135deg,#c2185b 0 33%,#2e7d32 33% 66%,#00838f 66% 100%)"></span>
             <span class="label">Наибольшая проходимость ДТС</span><span class="count">…</span>
           </label>
           <button type="button" class="hud-btn" data-retry hidden>Не удалось загрузить. Повторить</button>
@@ -205,6 +205,10 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
               <label class="layer-row metro-dts-sub"><input type="checkbox" data-category="dts" checked>
                 <span class="swatch" style="background:#c2185b"></span>
                 <span class="label">Дворовые дорожки (ДТС)</span><span class="count" data-count="dts">0</span>
+              </label>
+              <label class="layer-row metro-dts-sub"><input type="checkbox" data-category="parks" checked>
+                <span class="swatch" style="background:#2e7d32"></span>
+                <span class="label">Парковые дорожки</span><span class="count" data-count="parks">0</span>
               </label>
               <label class="layer-row metro-dts-sub"><input type="checkbox" data-category="odh" checked>
                 <span class="swatch" style="background:#00838f"></span>
@@ -281,7 +285,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 <script src="park-digitization-layer.js?v=20261208-fallback3"></script>
 <script src="sidewalk-shoot-layer.js?v=20261208-fallback3"></script>
 <script src="entrance-ref-layer.js?v=20261208-fallback3"></script>
-<script src="metro-dts.js?v=20261216-polygons"></script>
+<script src="metro-dts.js?v=20261216-parks"></script>
 <script>
 (() => {
   const SLUG = 'molzhaninovskiy';

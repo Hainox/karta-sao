@@ -2,7 +2,7 @@
 // Геометрия связей с метро рассчитана заранее (ДТС + тротуары ОДХ).
 // Контуры и исходные атрибуты — из открытых районных слоёв «Тропинки», «Тротуары» и «Объекты ОДХ».
 window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderLayerTotal, isPicking }) {
-  const COLOR = { dts: '#c2185b', odh: '#00838f', route: '#1557c0' };
+  const COLOR = { dts: '#c2185b', parks: '#2e7d32', odh: '#00838f', route: '#1557c0' };
   const WALK_LIMIT_M = 1000;
   const root = document.getElementById('metroDts');
   const toggle = root.querySelector('input[data-key="metro_dts"]');
@@ -10,10 +10,12 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
   const panel = root.querySelector('[data-panel]');
   const subToggles = {
     dts: root.querySelector('input[data-category="dts"]'),
+    parks: root.querySelector('input[data-category="parks"]'),
     odh: root.querySelector('input[data-category="odh"]'),
   };
   const subCounts = {
     dts: root.querySelector('[data-count="dts"]'),
+    parks: root.querySelector('[data-count="parks"]'),
     odh: root.querySelector('[data-count="odh"]'),
   };
   const stationSelect = root.querySelector('select[data-station]');
@@ -220,6 +222,32 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         ['Расчётная востребованность', originsText],
         ['Длина участка', formatMeters(lengthM)],
       ]);
+    } else if (kind === 'parks') {
+      const srcLayer = p.sourceLayer === 'sidewalks' ? sidewalks : paths;
+      const srcProps = !p.address
+        ? srcLayer?.()?.find(f => String(f.properties.id) === p.pathId)?.properties
+        : null;
+      const allShown = branchIndices.length === feature.geometry.coordinates.length;
+      const subsetLength = Array.isArray(p.branchLengths)
+        ? branchIndices.reduce((sum, i) => sum + (Number(p.branchLengths[i]) || 0), 0)
+        : Number(p.lengthM);
+      const lengthM = allShown && Number.isFinite(Number(p.lengthM))
+        ? Number(p.lengthM)
+        : Math.min(Number(p.lengthM) || Infinity, subsetLength);
+      const isSidewalk = p.objectType === 'Тротуар';
+      title.textContent = (isSidewalk ? 'Парковый тротуар' : 'Парковая дорожка') + ' · ' + p.pathId;
+      card.append(title);
+      appendFacts(card, [
+        ['Тип объекта', isSidewalk ? 'Парковый тротуар (АСУ ОДС)' : 'Парковая дорожка (АСУ ОДС)'],
+        ['ID объекта', p.pathId],
+        ['Парк / территория', p.address || srcProps?.parent_object_name],
+        ['Район', district],
+        ['Станции метро', stationsList],
+        ['Входы и выходы', formatGatesSummary(links)],
+        ['Направления', directions],
+        ['Расчётная востребованность', originsText],
+        ['Длина участка', formatMeters(lengthM)],
+      ]);
     } else {
       const address = p.address || paths?.()?.find(f => String(f.properties.id) === p.pathId)?.properties.parent_object_name;
       title.textContent = 'ДТС · ' + p.pathId;
@@ -239,7 +267,9 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     const hint = document.createElement('div');
     hint.textContent = kind === 'odh'
       ? 'Выберите пример маршрута через этот тротуар'
-      : 'Выберите пример маршрута через эту дорожку';
+      : kind === 'parks'
+        ? 'Выберите пример маршрута через эту парковую дорожку'
+        : 'Выберите пример маршрута через эту дорожку';
     card.append(hint);
     for (const link of links) {
       const button = document.createElement('button');
@@ -288,24 +318,31 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     if (!datasets) return;
     if (!on) {
       const dtsLen = datasets.dts.features.length;
+      const parksLen = datasets.parks.features.length;
       const odhLen = datasets.odh.features.length;
-      total.textContent = dtsLen + odhLen;
+      total.textContent = dtsLen + parksLen + odhLen;
       subCounts.dts.textContent = dtsLen;
+      if (subCounts.parks) subCounts.parks.textContent = parksLen;
       subCounts.odh.textContent = odhLen;
       return;
     }
 
     let drawnTotal = 0;
+    const dtsPolys = buildPolygonMap(paths?.());
+    const odhPolys = buildPolygonMap(sidewalks?.());
     const polyMaps = {
-      dts: buildPolygonMap(paths?.()),
-      odh: buildPolygonMap(sidewalks?.()),
+      dts: dtsPolys,
+      odh: odhPolys,
+      parks: new Map([...odhPolys, ...dtsPolys]),
     };
-    // Сначала рисуем полигоны тротуаров ОДХ, затем дворовых дорожек ДТС поверх них.
-    for (const kind of ['odh', 'dts']) {
+    const Z_INDEX = { odh: 40, parks: 45, dts: 50 };
+    // Сначала рисуем полигоны тротуаров ОДХ, затем парковых дорожек, затем дворовых ДТС.
+    for (const kind of ['odh', 'parks', 'dts']) {
       const hasKind = datasets[kind].features.length > 0;
-      subToggles[kind].disabled = !hasKind;
-      const enabled = hasKind && subToggles[kind].checked;
-      subToggles[kind].closest('label').classList.toggle('off', !enabled);
+      const subToggle = subToggles[kind];
+      if (subToggle) subToggle.disabled = !hasKind;
+      const enabled = hasKind && (!subToggle || subToggle.checked);
+      subToggle?.closest('label')?.classList.toggle('off', !enabled);
       const idField = kind === 'odh' ? 'sidewalkId' : 'pathId';
       let matched = 0;
       for (const feature of datasets[kind].features) {
@@ -322,28 +359,26 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         const logDemand = Math.log2(originsForWidth);
         const onClick = () => showCard(kind, feature, links, indices);
         const source = polyMaps[kind].get(String(p[idField]));
+        const zIndex = Z_INDEX[kind];
         if (source) {
-          const fillOpacity = Number((kind === 'odh'
-            ? 0.36 + Math.min(0.28, logDemand * 0.055)
-            : 0.44 + Math.min(0.28, logDemand * 0.055)).toFixed(3));
+          const baseFill = kind === 'odh' ? 0.36 : kind === 'parks' ? 0.42 : 0.44;
+          const fillOpacity = Number((baseFill + Math.min(0.28, logDemand * 0.055)).toFixed(3));
           const strokeWidth = Number((kind === 'odh'
             ? 1.8 + Math.min(2.8, logDemand * 0.55)
             : 2.0 + Math.min(3.0, logDemand * 0.6)).toFixed(2));
           const strokeOpacity = kind === 'odh' ? 0.92 : 0.96;
-          const zIndex = kind === 'odh' ? 40 : 50;
           addPolygon(lines, feature.id, source.geometry, COLOR[kind],
             fillOpacity, strokeWidth, strokeOpacity, zIndex, onClick);
         } else {
           const width = 4 + Math.min(5, logDemand);
           const opacity = kind === 'odh' ? 0.92 : 0.94;
-          const zIndex = kind === 'odh' ? 40 : 50;
           for (const i of indices) {
             addLine(lines, feature.id + '-' + i, feature.geometry.coordinates[i],
               COLOR[kind], width, opacity, onClick, zIndex);
           }
         }
       }
-      subCounts[kind].textContent = matched;
+      if (subCounts[kind]) subCounts[kind].textContent = matched;
     }
     total.textContent = drawnTotal;
   }
@@ -378,15 +413,18 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     total.textContent = '…';
     toggle.disabled = true;
     try {
-      const [dtsRaw, odhRaw] = await Promise.all([
+      const [dtsRaw, parksRaw, odhRaw] = await Promise.all([
         fetchJson('metro-dts/' + slug + '.geojson', controller.signal),
+        fetchJson('metro-parks/' + slug + '.geojson', controller.signal),
         fetchJson('metro-odh/' + slug + '.geojson', controller.signal),
       ]);
       if (request !== controller) return;
       const dts = validateDataset(dtsRaw, 'pathId');
+      const parks = validateDataset(parksRaw, 'pathId');
       const odh = validateDataset(odhRaw, 'sidewalkId');
       const stations = new Set([
         ...dts.features.flatMap(f => f.properties.links.map(link => link.station)),
+        ...parks.features.flatMap(f => f.properties.links.map(link => link.station)),
         ...odh.features.flatMap(f => f.properties.links.map(link => link.station)),
       ]);
       stationSelect.replaceChildren(new Option('Все станции', ''));
@@ -396,11 +434,15 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
       for (const el of filterLabels) el.hidden = !stations.size;
       const distance = dts.limitM.toLocaleString('ru-RU') + ' м';
       note.textContent = stations.size
-        ? 'До ' + distance + ' пешком от подъезда до метро или обратно. Подсвечены полигоны дорожек и тротуаров АСУ ОДС: чем насыщеннее заливка и толще контур, тем больше подъездов связано с участком. Нажмите на участок, чтобы увидеть маршрут.'
-        : 'В пределах ' + distance + ' по пешеходной сети подходов ДТС и тротуаров ОДХ к метро не найдено.';
-      datasets = { dts, odh };
+        ? 'До ' + distance + ' пешком от подъезда до метро или обратно. Подсвечены полигоны дворовых, парковых дорожек и тротуаров ОДХ АСУ ОДС: чем насыщеннее заливка и толще контур, тем больше подъездов связано с участком. Нажмите на участок, чтобы увидеть маршрут.'
+        : 'В пределах ' + distance + ' по пешеходной сети подходов ДТС, парковых дорожек и тротуаров ОДХ к метро не найдено.';
+      datasets = { dts, parks, odh };
       subToggles.dts.checked = dts.features.length > 0;
       subToggles.dts.disabled = !dts.features.length;
+      if (subToggles.parks) {
+        subToggles.parks.checked = parks.features.length > 0;
+        subToggles.parks.disabled = !parks.features.length;
+      }
       subToggles.odh.checked = odh.features.length > 0;
       subToggles.odh.disabled = !odh.features.length;
       toggle.disabled = false;
@@ -418,6 +460,7 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
   retry.addEventListener('click', load);
   toggle.addEventListener('change', draw);
   subToggles.dts.addEventListener('change', draw);
+  subToggles.parks?.addEventListener('change', draw);
   subToggles.odh.addEventListener('change', draw);
   stationSelect.addEventListener('change', draw);
   directionSelect.addEventListener('change', draw);
@@ -434,6 +477,7 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
         request = null;
         toggle.checked = false;
         subToggles.dts.checked = !datasets || datasets.dts.features.length > 0;
+        if (subToggles.parks) subToggles.parks.checked = !datasets || datasets.parks.features.length > 0;
         subToggles.odh.checked = !datasets || datasets.odh.features.length > 0;
         draw();
       }

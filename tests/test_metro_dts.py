@@ -10,6 +10,7 @@ from shapely.geometry import LineString, box, shape
 ROOT = Path(__file__).resolve().parents[1]
 DISTRICTS = ROOT / "districts"
 OUT = DISTRICTS / "metro-dts"
+PARKS_OUT = DISTRICTS / "metro-parks"
 ODH_OUT = DISTRICTS / "metro-odh"
 SPEC = importlib.util.spec_from_file_location(
     "metro_dts", ROOT / "projects/pedestrian-paths/work/build_metro_dts.py")
@@ -28,7 +29,7 @@ def test_new_control_replaces_all_old_markers_and_badges():
     for page in files:
         text = page.read_text(encoding="utf-8")
         assert text.count("Наибольшая проходимость ДТС") == 1, page
-        assert "Дворовые дорожки (ДТС)" in text and "Тротуары ОДХ" in text, page
+        assert "Дворовые дорожки (ДТС)" in text and "Парковые дорожки" in text and "Тротуары ОДХ" in text, page
         assert 'data-station' in text and 'data-direction' in text, page
         assert 'src="metro-dts.js' in text and 'state.metroDts.setVisible(isPrefecture())' in text
         assert 'sidewalks: () => state.layers.sidewalks?.features' in text, page
@@ -161,9 +162,7 @@ def test_routes_match_dts_and_end_at_real_metro_gates():
     assert stats["inputPaths"] == 11944 and stats["inputEntrances"] == 10035
     assert stats["limitM"] == 1000
     assert not stats["unassignedGates"]
-    parks = [metro.clean_polygon(f["geometry"]) for f in metro.read_features(
-        ROOT / "projects/pedestrian-paths/work/dts-preview/parks-osm.geojson")]
-    excluded_m = list(parks)
+    excluded_m = []
     boundaries_m = {}
     for slug in slugs:
         b = metro.read_features(DISTRICTS / "layers" / slug / "boundary.geojson")[0]
@@ -363,3 +362,86 @@ def test_odh_sidewalks_exclude_yard_sidewalks_and_satisfy_spatial_rules():
     assert len(seen) == stats["total"] > 0
     # В пределах 1 000 м есть маршруты через границу Головинского района.
     assert ("golovinskiy", "Водный стадион") in cross_district
+
+
+def test_park_paths_satisfy_spatial_and_routing_rules():
+    stats = load(PARKS_OUT / "summary.json")
+    slugs = {p.parent.name for p in (DISTRICTS / "layers").glob("*/boundary.geojson")}
+    assert {p.stem for p in PARKS_OUT.glob("*.geojson")} == slugs == set(stats["districts"])
+    assert stats["inputPaths"] == 5067 and stats["inputEntrances"] == 10035
+    assert stats["limitM"] == 1000
+    assert not stats["unassignedGates"]
+    assert stats["districts"]["molzhaninovskiy"]["count"] == 0
+    assert stats["totalLengthM"] > 0
+
+    excluded_m = []
+    boundaries_m = {}
+    for slug in slugs:
+        b = metro.read_features(DISTRICTS / "layers" / slug / "boundary.geojson")[0]
+        boundaries_m[slug] = metro.clean_polygon(b["geometry"])
+        for kind in ("odh", "dp", "sp"):
+            excluded_m.extend(metro.clean_polygon(f["geometry"]) for f in metro.read_features(
+                DISTRICTS / "layers" / slug / f"{kind}.geojson"))
+    excluded_tree_m = geo.STRtree(excluded_m)
+
+    gates = {(name, g["id"]): g for name, row in stats["stations"].items() for g in row["gates"]}
+    seen = set()
+    for slug in sorted(slugs):
+        fc = load(PARKS_OUT / (slug + ".geojson"))
+        assert fc["limitM"] == stats["limitM"]
+        expected = stats["districts"][slug]
+        assert fc["district"] == expected["district"]
+        assert len(fc["features"]) == expected["count"]
+        paths_reg = {str(f["properties"]["id"]): f for f in metro.read_features(
+            DISTRICTS / "layers" / slug / "paths.geojson")}
+        sw_reg = {str(f["properties"]["id"]): f for f in metro.read_features(
+            DISTRICTS / "layers" / slug / "sidewalks.geojson")}
+        boundary_m = boundaries_m[slug].buffer(0.15)
+        geo.prepare(boundary_m)
+
+        for feature in fc["features"]:
+            p = feature["properties"]
+            pid = p["pathId"]
+            assert pid not in seen and p["origins"] > 0
+            seen.add(pid)
+            assert p["sourceLayer"] in ("paths", "sidewalks")
+            source = (paths_reg if p["sourceLayer"] == "paths" else sw_reg)[pid]
+            sp = source["properties"]
+            assert sp["source"] == "dts"
+            assert sp["parent_type_id"] == 40
+            assert sp["object_type_name"] in ("Пешеходная дорожка", "Тротуар")
+            assert sp["district"] == fc["district"]
+            assert p["objectType"] == sp["object_type_name"]
+
+            geom_ll = shape(feature["geometry"])
+            geom_m = geo.union_all(list(metro.project(feature["geometry"]).geoms))
+            area = shape(source["geometry"]).buffer(0)
+            assert area.buffer(0.0000002).covers(geom_ll)
+            assert boundary_m.covers(geom_m)
+            for idx in excluded_tree_m.query(geom_m, predicate="intersects"):
+                assert geom_m.intersection(excluded_m[idx]).length <= 0.5
+
+            lines = feature["geometry"]["coordinates"]
+            assert lines and all(len(set(map(tuple, line))) >= 2 for line in lines)
+            for raw_line in lines:
+                branch_m = LineString([metro.TO_M(*xy) for xy in raw_line])
+                assert branch_m.is_simple and not branch_m.is_ring
+            assert len(p["branchLengths"]) == len(lines)
+            assert geom_m.length >= 4.0 and abs(p["lengthM"] - geom_m.length) < 0.5
+            assert abs(sum(p["branchLengths"]) - p["lengthM"]) <= 0.2 * len(p["branchLengths"]) + 0.5
+            assert {i for link in p["links"] for i in link["lines"]} == set(range(len(lines)))
+
+            for link in p["links"]:
+                gate = gates[link["station"], link["gate"]]
+                assert gate["connected"] and gate["matched"] and gate["number"] == link["number"]
+                assert link["direction"] in ("to", "from")
+                assert gate["kind"] != ("exit" if link["direction"] == "to" else "entrance")
+                assert 0 < link["origins"] <= p["origins"]
+                route = LineString(link["route"])
+                check_no_loops(route)
+                assert geo.distance(geo.Point(gate["coordinates"]), geo.Point(route.coords[-1])) < 1e-7
+                assert 0 < LineString([metro.TO_M(*xy) for xy in route.coords]).length <= stats["limitM"] + 0.1
+                corridor = route.buffer(0.0000002)
+                assert any(corridor.intersection(LineString(lines[i])).length > 0.00002
+                           for i in link["lines"])
+    assert len(seen) == stats["total"] > 0
