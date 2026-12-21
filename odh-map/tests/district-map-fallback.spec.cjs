@@ -109,36 +109,39 @@ test('fallback MapLibre renders metro-dts + odh lines, cards, routes, and cleans
   await box.locator('select[data-station]').selectOption({ label: 'Динамо' });
   await expect(box.locator('[data-count="odh"]')).not.toHaveText('0');
 
-  // Включаем полигональный слой «Дворовые территории» после metro-dts: sao-line должен остаться выше.
+  // Включаем полигональный слой «Дворовые территории» после metro-dts: sao-metro и sao-line должны остаться выше.
   const yardsCheckbox = page.locator('#layerControls input[data-key="yards"]');
   if (await yardsCheckbox.count()) await yardsCheckbox.check();
 
-  // Ждём отрисовки отдельного источника sao-lines и проверяем порядок слоёв.
+  // Ждём отрисовки отдельного источника полигонов sao-metro и проверяем порядок слоёв.
   await expect.poll(async () => page.evaluate(() => {
     const m = window.__capturedFallbackMaps?.[0];
     if (!m?.impl) return null;
     const layers = m.impl.getStyle().layers.map(l => l.id);
-    const src = m.impl.getSource('sao-lines');
+    const src = m.impl.getSource('sao-metro');
     const count = src?._data?.features?.length || 0;
     return {
-      ok: layers.indexOf('sao-line') > layers.indexOf('sao-polygon-line') && layers.indexOf('sao-polygon-line') > layers.indexOf('sao-fill'),
+      ok: layers.indexOf('sao-line') > layers.indexOf('sao-metro-line')
+        && layers.indexOf('sao-metro-line') > layers.indexOf('sao-metro-fill')
+        && layers.indexOf('sao-metro-fill') > layers.indexOf('sao-polygon-line')
+        && layers.indexOf('sao-polygon-line') > layers.indexOf('sao-fill'),
       count,
     };
   })).toEqual(expect.objectContaining({ ok: true }));
 
-  const lineCount = await page.evaluate(() => window.__capturedFallbackMaps[0].impl.getSource('sao-lines')._data.features.length);
-  expect(lineCount).toBeGreaterThan(0);
+  const metroCount = await page.evaluate(() => window.__capturedFallbackMaps[0].impl.getSource('sao-metro')._data.features.length);
+  expect(metroCount).toBeGreaterThan(0);
 
-  // Наводим карту на первую линию sao-lines и кликаем со смещением +2px (проверка ±6px hit-box).
+  // Наводим карту на край первого полигона sao-metro и кликаем со смещением +2px (проверка ±6px hit-box).
   const screenPt = await page.evaluate(() => {
     const m = window.__capturedFallbackMaps[0];
-    const feat = m.impl.getSource('sao-lines')._data.features[0];
-    const coords = feat.geometry.coordinates;
-    const mid = coords[Math.floor(coords.length / 2)];
-    m.impl.jumpTo({ center: mid, zoom: 17 });
+    const feat = m.impl.getSource('sao-metro')._data.features[0];
+    const ring = feat.geometry.type === 'MultiPolygon' ? feat.geometry.coordinates[0][0] : feat.geometry.coordinates[0];
+    const target = ring[0];
+    m.impl.jumpTo({ center: target, zoom: 17 });
     return new Promise(resolve => {
       m.impl.once('idle', () => {
-        const pt = m.impl.project(mid);
+        const pt = m.impl.project(target);
         const rect = m.impl.getCanvas().getBoundingClientRect();
         resolve({ x: rect.left + pt.x + 2, y: rect.top + pt.y + 2 });
       });
@@ -149,15 +152,18 @@ test('fallback MapLibre renders metro-dts + odh lines, cards, routes, and cleans
   await expect(card).toContainText('Тротуар ОДХ · ');
   await card.getByRole('button', { name: /метро «Динамо»/ }).first().click();
   await expect(page.locator('.metro-dts-pin')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.__capturedFallbackMaps[0].impl.getSource('sao-lines')._data.features.length)).toBeGreaterThan(0);
 
   // Escape закрывает карточку и метку маршрута.
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
   await expect(page.locator('.metro-dts-pin')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.__capturedFallbackMaps[0].impl.getSource('sao-lines')._data.features.length)).toBe(0);
 
-  // Выход скрывает слой и очищает sao-lines.
+  // Выход скрывает слой и очищает sao-metro и sao-lines.
   await page.locator('#shootLogin').click();
   await expect(box).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.__capturedFallbackMaps[0].impl.getSource('sao-metro')._data.features.length)).toBe(0);
   await expect.poll(() => page.evaluate(() => window.__capturedFallbackMaps[0].impl.getSource('sao-lines')._data.features.length)).toBe(0);
   expect(errors).toEqual([]);
 });

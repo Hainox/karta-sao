@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const dtsSummary = JSON.parse(readFileSync(path.join(root, 'districts/metro-dts/summary.json'), 'utf8'));
+const parksSummary = JSON.parse(readFileSync(path.join(root, 'districts/metro-parks/summary.json'), 'utf8'));
 const odhSummary = JSON.parse(readFileSync(path.join(root, 'districts/metro-odh/summary.json'), 'utf8'));
 
 const sdk = `
@@ -45,14 +46,16 @@ test('ДТС и ОДХ — независимые переключатели, ф
   const master = box.locator('input[data-key="metro_dts"]');
   const masterCount = box.locator('> label .count');
   const dtsToggle = box.locator('input[data-category="dts"]');
+  const parksToggle = box.locator('input[data-category="parks"]');
   const odhToggle = box.locator('input[data-category="odh"]');
   const stationSelect = box.locator('select[data-station]');
   const directionSelect = box.locator('select[data-direction]');
   const card = box.locator('[data-card]');
 
   const expectedDts = dtsSummary.districts.aeroport.count;
+  const expectedParks = parksSummary.districts.aeroport.count;
   const expectedOdh = odhSummary.districts.aeroport.count;
-  const expectedTotal = expectedDts + expectedOdh;
+  const expectedTotal = expectedDts + expectedParks + expectedOdh;
 
   await expect(master).toBeEnabled();
   await expect(master).not.toBeChecked();
@@ -60,32 +63,70 @@ test('ДТС и ОДХ — независимые переключатели, ф
 
   await master.check();
   await expect(dtsToggle).toBeChecked();
+  await expect(parksToggle).toBeChecked();
   await expect(odhToggle).toBeChecked();
   await expect(box.locator('[data-count="dts"]')).toHaveText(String(expectedDts));
+  await expect(box.locator('[data-count="parks"]')).toHaveText(String(expectedParks));
   await expect(box.locator('[data-count="odh"]')).toHaveText(String(expectedOdh));
   await expect(masterCount).toHaveText(String(expectedTotal));
 
-  // Независимое выключение ДТС: на карте остаются только бирюзовые линии ОДХ.
+  // Независимое выключение ДТС и парков: на карте остаются только бирюзовые полигоны ОДХ.
   await dtsToggle.uncheck();
+  await parksToggle.uncheck();
   await expect(masterCount).toHaveText(String(expectedOdh));
-  const odhOnlyColors = await page.evaluate(() => [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))]);
-  expect(odhOnlyColors).toEqual(['#00838f']);
+  const odhCheck = await page.evaluate(() => ({
+    colors: [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))],
+    fills: [...new Set([...metroFeatures.values()].map(f => f.style.fill))],
+    types: [...new Set([...metroFeatures.values()].map(f => f.geometry.type))],
+  }));
+  expect(odhCheck.colors).toEqual(['#00838f']);
+  expect(odhCheck.fills).toEqual(['#00838f']);
+  expect(odhCheck.types.every(t => t === 'Polygon' || t === 'MultiPolygon')).toBe(true);
 
-  // Независимое выключение ОДХ при включённом ДТС: только малиновые линии ДТС.
-  await dtsToggle.check();
+  // Независимое включение только парковых дорожек: зелёные полигоны + карточка парковой дорожки.
+  await parksToggle.check();
   await odhToggle.uncheck();
-  await expect(masterCount).toHaveText(String(expectedDts));
-  const dtsOnlyColors = await page.evaluate(() => [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))]);
-  expect(dtsOnlyColors).toEqual(['#c2185b']);
+  await expect(masterCount).toHaveText(String(expectedParks));
+  const parksCheck = await page.evaluate(() => ({
+    colors: [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))],
+    fills: [...new Set([...metroFeatures.values()].map(f => f.style.fill))],
+    types: [...new Set([...metroFeatures.values()].map(f => f.geometry.type))],
+  }));
+  expect(parksCheck.colors).toEqual(['#2e7d32']);
+  expect(parksCheck.fills).toEqual(['#2e7d32']);
+  expect(parksCheck.types.every(t => t === 'Polygon' || t === 'MultiPolygon')).toBe(true);
+  await page.evaluate(() => {
+    const firstPark = [...metroFeatures.entries()].find(([id]) => id.startsWith('metro-dts-park-'))[1];
+    firstPark.onClick();
+  });
+  await expect(card).toContainText(/Парков(ая дорожка|ый тротуар) · /);
+  await expect(card).toContainText('Парк / территория');
+  await page.keyboard.press('Escape');
 
-  // При лимите 1 000 м в Аэропорте есть тротуары к «Динамо» (без ДТС), а к «ЦСКА» подходов нет.
+  // Независимое включение только ДТС: малиновые полигоны ДТС.
+  await dtsToggle.check();
+  await parksToggle.uncheck();
+  await expect(masterCount).toHaveText(String(expectedDts));
+  const dtsCheck = await page.evaluate(() => ({
+    colors: [...new Set([...metroFeatures.values()].map(f => f.style.stroke[0].color))],
+    fills: [...new Set([...metroFeatures.values()].map(f => f.style.fill))],
+    types: [...new Set([...metroFeatures.values()].map(f => f.geometry.type))],
+  }));
+  expect(dtsCheck.colors).toEqual(['#c2185b']);
+  expect(dtsCheck.fills).toEqual(['#c2185b']);
+  expect(dtsCheck.types.every(t => t === 'Polygon' || t === 'MultiPolygon')).toBe(true);
+
+  // При лимите 1 000 м в Аэропорте есть тротуары ОДХ и парковые дорожки к «Динамо» (без дворовых ДТС), а к «ЦСКА» подходов нет.
+  await parksToggle.check();
   await odhToggle.check();
   await expect(stationSelect.locator('option', { hasText: 'ЦСКА' })).toHaveCount(0);
   await stationSelect.selectOption({ label: 'Динамо' });
   await expect(box.locator('[data-count="dts"]')).toHaveText('0');
+  const dynamoParksCount = Number(await box.locator('[data-count="parks"]').textContent());
   const dynamoOdhCount = Number(await box.locator('[data-count="odh"]').textContent());
+  expect(dynamoParksCount).toBeGreaterThan(0);
   expect(dynamoOdhCount).toBeGreaterThan(0);
-  await expect(masterCount).toHaveText(String(dynamoOdhCount));
+  await expect(masterCount).toHaveText(String(dynamoParksCount + dynamoOdhCount));
 
   // Клик по тротуару ОДХ — проверяем карточку объекта ОДХ, склонение и отступы области маршрута.
   await page.evaluate(() => {
@@ -131,7 +172,7 @@ test('ДТС и ОДХ — независимые переключатели, ф
   await expect(page.locator('.metro-dts-pin')).toHaveCount(0);
   await expect(card).toBeHidden();
   await page.evaluate(() => {
-    const firstDts = [...metroFeatures.entries()].find(([id]) => !id.startsWith('metro-dts-odh-') && id !== 'metro-dts-route')[1];
+    const firstDts = [...metroFeatures.entries()].find(([id]) => !id.startsWith('metro-dts-odh-') && !id.startsWith('metro-dts-park-') && id !== 'metro-dts-route')[1];
     firstDts.onClick();
   });
   await expect(card).toContainText('ДТС · ');
@@ -152,10 +193,10 @@ test('ДТС и ОДХ — независимые переключатели, ф
   expect(errors).toEqual([]);
 });
 
-test('Для района и гостя файлы ДТС и ОДХ не запрашиваются', async ({ page }) => {
+test('Для района и гостя файлы ДТС, парков и ОДХ не запрашиваются', async ({ page }) => {
   const requests = [];
   page.on('request', r => {
-    if (r.url().includes('/metro-dts/') || r.url().includes('/metro-odh/')) requests.push(r.url());
+    if (r.url().includes('/metro-dts/') || r.url().includes('/metro-parks/') || r.url().includes('/metro-odh/')) requests.push(r.url());
   });
   await open(page, 'aeroport', 'district_editor');
   await expect(page.locator('#metroDts')).toBeHidden();
@@ -172,12 +213,14 @@ test('Обрыв загрузки ОДХ отличается от пустог�
   await box.getByText('Не удалось загрузить. Повторить').click();
   await expect(box.locator('> label .count')).toHaveText('0');
   await box.locator('input[data-key="metro_dts"]').check();
-  await expect(box).toContainText('подходов ДТС и тротуаров ОДХ к метро не найдено');
+  await expect(box).toContainText('подходов ДТС, парковых дорожек и тротуаров ОДХ к метро не найдено');
   await expect(box.locator('select[data-station]')).toBeHidden();
   await expect(box.locator('select[data-direction]')).toBeHidden();
   await expect(box.locator('[data-count="dts"]')).toHaveText('0');
+  await expect(box.locator('[data-count="parks"]')).toHaveText('0');
   await expect(box.locator('[data-count="odh"]')).toHaveText('0');
   await expect(box.locator('input[data-category="dts"]')).toBeDisabled();
+  await expect(box.locator('input[data-category="parks"]')).toBeDisabled();
   await expect(box.locator('input[data-category="odh"]')).toBeDisabled();
   expect(await page.evaluate(() => metroFeatures.size)).toBe(0);
 });
@@ -209,11 +252,12 @@ test('Все 16 районных карт загружают слой ДТС + �
     const box = page.locator('#metroDts');
     const master = box.locator('input[data-key="metro_dts"]');
     await expect(master).toBeEnabled();
-    const expectedTotal = dtsSummary.districts[slug].count + odhSummary.districts[slug].count;
+    const expectedTotal = dtsSummary.districts[slug].count + parksSummary.districts[slug].count + odhSummary.districts[slug].count;
     await expect(box.locator('> label .count')).toHaveText(String(expectedTotal));
     await master.check();
     await expect(box.locator('[data-note]')).toContainText(/1[\s\u00a0]000 м/);
     await expect(box.locator('[data-count="dts"]')).toHaveText(String(dtsSummary.districts[slug].count));
+    await expect(box.locator('[data-count="parks"]')).toHaveText(String(parksSummary.districts[slug].count));
     await expect(box.locator('[data-count="odh"]')).toHaveText(String(odhSummary.districts[slug].count));
     const drawnCount = await page.evaluate(() => metroFeatures.size);
     if (expectedTotal > 0) expect(drawnCount).toBeGreaterThan(0);
