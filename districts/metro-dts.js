@@ -1,6 +1,6 @@
 'use strict';
-// Геометрия связей с метро рассчитана заранее (ДТС + тротуары ОДХ).
-// Контуры и исходные атрибуты — из открытых районных слоёв «Тропинки», «Тротуары» и «Объекты ОДХ».
+// Геометрия связей с метро рассчитана заранее (ДТС + парковые дорожки + тротуары ОДХ).
+// Отображаются исходные полигоны АСУ ОДС из открытых районных слоёв «Тропинки» и «Тротуары».
 window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderLayerTotal, isPicking }) {
   const COLOR = { dts: '#c2185b', parks: '#2e7d32', odh: '#00838f', route: '#1557c0' };
   const WALK_LIMIT_M = 1000;
@@ -330,11 +330,6 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
     let drawnTotal = 0;
     const dtsPolys = buildPolygonMap(paths?.());
     const odhPolys = buildPolygonMap(sidewalks?.());
-    const polyMaps = {
-      dts: dtsPolys,
-      odh: odhPolys,
-      parks: new Map([...odhPolys, ...dtsPolys]),
-    };
     const Z_INDEX = { odh: 40, parks: 45, dts: 50 };
     // Сначала рисуем полигоны тротуаров ОДХ, затем парковых дорожек, затем дворовых ДТС.
     for (const kind of ['odh', 'parks', 'dts']) {
@@ -358,7 +353,12 @@ window.initMetroDts = function ({ map, slug, district, paths, sidewalks, renderL
           : p.origins;
         const logDemand = Math.log2(originsForWidth);
         const onClick = () => showCard(kind, feature, links, indices);
-        const source = polyMaps[kind].get(String(p[idField]));
+        const polyMap = kind === 'odh'
+          ? odhPolys
+          : kind === 'parks'
+            ? (p.sourceLayer === 'sidewalks' ? odhPolys : dtsPolys)
+            : dtsPolys;
+        const source = polyMap.get(String(p[idField]));
         const zIndex = Z_INDEX[kind];
         if (source) {
           const baseFill = kind === 'odh' ? 0.36 : kind === 'parks' ? 0.42 : 0.44;

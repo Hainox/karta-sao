@@ -63,8 +63,8 @@
 Прежние два слоя популярности, рейтинг в карточках и обводку точек убрали.
 Исторические поля фотослужбы остаются для совместимости с выгрузками.
 Слой не назначает задания, не меняет фотографии, статусы и доступ к закрытому
-реестру пешеходных дорожек. Расчётные GeoJSON в `districts/metro-dts/` и
-`districts/metro-odh/` собраны из открытых файлов. Как и у слоя подъездов,
+реестру пешеходных дорожек. Расчётные GeoJSON в `districts/metro-dts/`,
+`districts/metro-parks/` и `districts/metro-odh/` собраны из открытых файлов. Как и у слоя подъездов,
 ограничение видимости в меню не ограничивает чтение статического файла по
 прямому URL.
 
@@ -73,9 +73,10 @@
 Для пересчёта нужны Python 3.12+, Shapely 2.1+, pyproj и osmium.
 Использована выгрузка [Москвы](https://download.openstreetmap.fr/extracts/russia/central_federal_district/moscow-latest.osm.pbf)
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
-Версия данных от 2026-12-15 00:09:22 UTC. Файл по ссылке обновляется.
+Версия данных от 2026-12-13 00:12:48 UTC. Файл по ссылке обновляется.
 SHA-256 входного PBF, результаты по станциям и перечень спорных случаев ОДХ
-записаны в `districts/metro-dts/summary.json` и `districts/metro-odh/summary.json`.
+записаны в `districts/metro-dts/summary.json`, `districts/metro-parks/summary.json`
+и `districts/metro-odh/summary.json`.
 Архив PBF не нужен для работы карты.
 
 ```powershell
