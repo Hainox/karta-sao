@@ -61,7 +61,9 @@ test('подробная сводка — только префектуре; н�
   assert.equal((await call(app, '/dashboard/details', { 'x-test-user': 'district' })).status, 403);
   const details = await call(app, '/dashboard/details', { 'x-test-user': 'pref' });
   assert.equal(details.status, 200);
-  assert.deepEqual(Object.keys(details.body.byDistrict), ['entrances', 'playgrounds', 'sidewalks', 'tpu']);
+  for (const key of ['entrances', 'playgrounds', 'sidewalks', 'tpu']) {
+    assert.ok(Array.isArray(details.body.byDistrict[key]), `missing ${key}`);
+  }
   const news = await call(app, '/dashboard/news');
   assert.equal(news.body.source, 'www.mos.ru');
   assert.equal(news.body.items[0].title, 'Новость округа');
