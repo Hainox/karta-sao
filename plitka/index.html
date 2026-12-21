@@ -4,10 +4,54 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="refresh" content="0;url=https://obhod-sao.ru/plitka/">
   <title>Тротуары ОДХ · Плитка — Городской атлас САО</title>
+  <style>
+    body{margin:0;background:#edf4f2;color:#123c43;font:16px/1.5 system-ui,sans-serif}
+    main{max-width:29rem;margin:10vh auto;background:white;border-radius:20px;padding:2rem}
+    h1{font-size:1.55rem;line-height:1.2}
+    a{color:#006d61}button{background:#086b60;color:white;border:0;border-radius:10px;font:inherit;padding:.7rem 1rem;margin:0 0 1rem;cursor:pointer}
+    small{color:#496768}
+  </style>
 </head>
 <body>
-  <p><a href="https://obhod-sao.ru/plitka/">Открыть карту тротуаров ОДХ с плиточным покрытием</a></p>
+  <main>
+    <small>Городской атлас САО · Фотофиксация</small>
+    <h1>Тротуары ОДХ · Плитка</h1>
+    <p id="status" role="status">Проверяем доступность карты…</p>
+    <div id="fallback" hidden>
+      <p>Если открывается «Журнал обхода площадок» или страница без оформления, не вводите пароль PHOTO. Откройте ссылку в приватной вкладке браузера.</p>
+      <p><a id="legacy" href="https://obhod-sao.ru/plitka/">Ссылка для приватной вкладки</a></p>
+      <button type="button" onclick="location.reload()">Проверить ещё раз</button>
+    </div>
+    <noscript>Для работы карты включите JavaScript.</noscript>
+    <p><a href="../hub/#object-photo-maps">← Вернуться в атлас</a></p>
+  </main>
+  <script>
+    const point = new URLSearchParams(location.search).get('point') || '';
+    const query = /^PL-(?:\d{4}|M-[0-9A-F]{12})$/.test(point) ? '?point=' + point : '';
+    document.getElementById('legacy').href += query;
+    const entry = 'https://obhod-sao.ru/api/plitka/';
+    // До обновления сервера маршрут возвращает HTML журнала даже с кодом 200.
+    // Проверяем применение стиля карты до перехода на новый адрес.
+    const check = document.createElement('link');
+    check.rel = 'stylesheet';
+    const probe = document.createElement('span');
+    probe.className = 'leaflet-pane';
+    probe.hidden = true;
+    document.body.appendChild(probe);
+    check.href = entry + 'leaflet.css?v=field2';
+    function fallback(){
+      document.getElementById('status').textContent = 'Не удалось подтвердить доступность нового входа.';
+      document.getElementById('fallback').hidden = false;
+    }
+    const timer = setTimeout(fallback, 7000);
+    check.onload = () => {
+      clearTimeout(timer);
+      if (getComputedStyle(probe).position === 'absolute') location.replace(entry + query);
+      else fallback();
+    };
+    check.onerror = () => {clearTimeout(timer);fallback();};
+    document.head.appendChild(check);
+  </script>
 </body>
 </html>
