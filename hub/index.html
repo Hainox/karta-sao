@@ -5,245 +5,1094 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Городской атлас САО — каталог карт</title>
+  <title>Городской атлас САО — каталог карт и сводка округа</title>
   <!--
-    Icons: Lucide, selected through Supericons (https://lucide.dev).
-    ISC License
-    Copyright (c) 2026 Lucide Icons and Contributors
-    Permission to use, copy, modify, and/or distribute this software for any
-    purpose with or without fee is hereby granted, provided that the above
-    copyright notice and this permission notice appear in all copies.
-    THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-    WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-    MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-    ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-    WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-    ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-    OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+    Icons: Lucide (https://lucide.dev), ISC License.
+    Copyright (c) 2026 Lucide Icons and Contributors.
   -->
-
   <style>
-    :root { --ink:#102636; --muted:#4f626a; --line:#d7e0e2; --paper:#f7f5ef; --canvas:#dfe8e8; --panel:#fff; --accent:#0d827c; --accent-soft:#e8f5f2; --shadow:0 14px 36px rgba(16,38,54,.12); }
-    * { box-sizing:border-box; }
+    :root {
+      --ink: #0f2433;
+      --ink-2: #243b4a;
+      --muted: #526570;
+      --line: #d6e1e4;
+      --line-soft: #e7eef0;
+      --canvas: #edf2f3;
+      --panel: #ffffff;
+      --surface: #f5f8f9;
+      --accent: #0b7b74;
+      --accent-2: #0f9d92;
+      --accent-soft: #e5f5f3;
+      --gold: #d99f2b;
+      --gold-soft: #fff5d9;
+      --dts: #c2185b;
+      --parks: #2e7d32;
+      --odh: #00838f;
+      --done: #0b7f5d;
+      --review: #2563eb;
+      --progress: #d98f00;
+      --rework: #c81e46;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --shadow-sm: 0 2px 10px rgba(15, 36, 51, .05);
+      --shadow-md: 0 12px 32px rgba(15, 36, 51, .08);
+      --shadow-lg: 0 20px 50px rgba(15, 36, 51, .14);
+      --ease: cubic-bezier(.22, 1, .36, 1);
+    }
+    * { box-sizing: border-box; }
     [hidden] { display:none !important; }
-    html, body { min-height:100%; margin:0; background:var(--canvas); color:var(--ink); font-family:"Century Gothic", Inter, Arial, sans-serif; font-size:16px; }
-    .app { min-height:100vh; display:flex; flex-direction:column; }
-    .topbar { position:sticky; top:0; z-index:10; display:flex; align-items:center; justify-content:space-between; gap:18px; min-height:68px; padding:10px 24px; background:rgba(247,245,239,.96); border-bottom:1px solid var(--line); backdrop-filter:blur(6px); }
-    .brand { display:flex; align-items:center; gap:10px; color:inherit; text-decoration:none; }
-    .brand-mark { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; overflow:hidden; border-radius:10px; }
-    .brand-mark img { display:block; width:42px; height:42px; object-fit:contain; mix-blend-mode:multiply; }
-    .brand strong { display:block; font-size:18px; line-height:1.1; }
-    .brand small { display:block; margin-top:3px; color:var(--muted); font-size:12px; letter-spacing:.06em; text-transform:uppercase; }
-    .search { position:relative; flex:0 1 380px; }
-    .search input { width:100%; min-height:46px; padding:10px 14px 10px 42px; border:1px solid #b8c5c8; border-radius:12px; background:#fff; font:inherit; font-size:16px; color:var(--ink); transition:border-color .16s, box-shadow .16s; }
-    .search input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 4px rgba(13,130,124,.15); }
-    .search::before { content:""; position:absolute; left:15px; top:50%; width:13px; height:13px; margin-top:-9px; border:2.5px solid var(--muted); border-radius:50%; }
-    .search::after { content:""; position:absolute; left:28px; top:50%; width:8px; height:2.5px; margin-top:4px; background:var(--muted); border-radius:2px; transform:rotate(45deg); }
-    .catalog { width:min(100% - 32px, 1080px); margin:28px auto 40px; }
-    .hero { padding:30px 30px 26px; background:rgba(255,255,255,.97); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); }
-    .eyebrow { margin:0; color:var(--accent); font-size:12px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; }
-    h1 { margin:8px 0 6px; font-size:clamp(26px,4vw,36px); line-height:1.1; }
-    .intro { max-width:780px; margin:0; color:var(--muted); font-size:16.5px; line-height:1.6; }
-    .tasks { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:22px; }
-    .task-tile { min-width:0; display:flex; flex-direction:column; gap:6px; min-height:150px; padding:18px; border:1.5px solid var(--line); border-radius:16px; background:linear-gradient(180deg,#fff,#f6faf9); color:inherit; text-decoration:none; transition:border-color .16s, transform .2s cubic-bezier(.2,.7,.2,1), box-shadow .2s; animation:rise .4s cubic-bezier(.2,.7,.2,1) both; }
-    .task-tile:nth-child(2) { animation-delay:.05s; } .task-tile:nth-child(3) { animation-delay:.1s; } .task-tile:nth-child(4) { animation-delay:.15s; }
-    .task-tile:hover, .task-tile:focus-visible { border-color:var(--accent); transform:translateY(-3px); box-shadow:0 12px 26px rgba(16,38,54,.12); outline:none; }
-    .task-tile:focus-visible, .map-card:focus-visible { outline:3px solid #f2b705; outline-offset:2px; }
-    .task-icon { display:grid; place-items:center; width:46px; height:46px; margin-bottom:4px; border-radius:12px; background:var(--ink); color:#f5c86a; }
-    .task-icon svg { width:26px; height:26px; }
-    .task-tile b { font-size:18.5px; line-height:1.2; }
-    .task-tile span:last-child { color:var(--muted); font-size:14.5px; line-height:1.45; }
-    .catalog-section { margin-top:18px; padding:24px 28px; background:rgba(255,255,255,.97); border:1px solid var(--line); border-radius:20px; scroll-margin-top:84px; }
-    .catalog-section h2 { margin:0 0 6px; font-size:22px; }
-    .catalog-section > .intro { margin-bottom:14px; font-size:15.5px; }
-    .map-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
-    .map-list.two { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .map-card { display:flex; flex-direction:column; min-height:170px; padding:18px; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:inherit; text-decoration:none; transition:border-color .16s, transform .2s cubic-bezier(.2,.7,.2,1), box-shadow .2s; }
-    .map-card:hover { border-color:var(--accent); box-shadow:0 8px 22px rgba(16,38,54,.1); transform:translateY(-2px); }
-    .card-top { display:flex; align-items:center; gap:10px; }
-    .card-icon { display:grid; place-items:center; flex:0 0 36px; width:36px; height:36px; border-radius:10px; background:var(--ink); color:#f5c86a; }
-    .card-icon svg { display:block; width:22px; height:22px; flex:none; }
-    .map-card h3 { margin:0; font-size:18px; line-height:1.25; }
-    .map-card p { margin:10px 0 0; color:var(--muted); font-size:15px; line-height:1.5; }
-    .data-scope { margin-top:auto; padding-top:12px; color:#3f6964; font-size:12.5px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; }
-    .direct-link { margin-top:8px; color:var(--accent); font-size:15.5px; font-weight:800; }
-    .districts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
-    .district-chip { flex-direction:row; align-items:center; gap:10px; min-height:54px; padding:10px 14px; font-size:16px; font-weight:700; }
-    .district-chip svg { flex:0 0 20px; width:20px; height:20px; color:var(--accent); }
-    .district-chip span { min-width:0; line-height:1.25; }
-    .section-links { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; font-size:15px; }
-    .section-links a { color:var(--accent); font-weight:800; text-decoration:none; }
-    .section-links a:hover { text-decoration:underline; }
-    .print-box > summary { display:flex; align-items:center; gap:12px; min-height:44px; list-style:none; cursor:pointer; }
-    .print-box > summary::-webkit-details-marker { display:none; }
-    .print-box > summary h2 { margin:0; flex:1; }
-    .print-box > summary .count { color:var(--muted); font-size:15px; }
-    .print-box > summary::after { content:""; width:9px; height:9px; margin:0 6px 4px 0; border-right:2.5px solid var(--muted); border-bottom:2.5px solid var(--muted); transform:rotate(45deg); transition:transform .24s cubic-bezier(.2,.7,.2,1); }
-    .print-box[open] > summary::after { transform:translateY(4px) rotate(-135deg); }
-    .print-box[open] .map-list { margin-top:14px; animation:rise .3s cubic-bezier(.2,.7,.2,1); }
-    .no-results { margin:18px 0 0; padding:18px; border:1px dashed #b8c5c8; border-radius:14px; background:#fff; color:var(--muted); font-size:16px; text-align:center; }
-    .is-filtered .catalog-section:not(.has-match), .is-filtered .hero .tasks { display:none; }
-    .is-filtered .map-card:not(.match), .is-filtered .dash { display:none; }
-    @keyframes rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
-    @media (max-width:900px) { .tasks { grid-template-columns:repeat(2,minmax(0,1fr)); } .map-list { grid-template-columns:repeat(2,minmax(0,1fr)); } .districts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    @media (max-width:600px) { .district-chip { justify-content:center; padding:10px 8px; font-size:15px; text-align:center; } .district-chip svg { display:none; } .topbar { flex-wrap:wrap; padding:10px 14px; } .search { flex-basis:100%; } .catalog { width:min(100% - 20px, 1080px); margin:12px auto 28px; } .hero, .catalog-section { padding:20px 16px; } .map-list, .map-list.two { grid-template-columns:1fr; } .task-tile { min-height:0; } }
-    @media (max-width:380px) { .districts, .tasks { grid-template-columns:1fr; } .district-chip { min-height:48px; } }
-    @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+    html { scroll-behavior: smooth; }
+    html, body {
+      min-height: 100%;
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(960px 520px at 8% -6%, rgba(11, 123, 116, .12), transparent 62%),
+        radial-gradient(760px 460px at 94% 4%, rgba(217, 159, 43, .10), transparent 60%),
+        var(--canvas);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 15.5px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .app { min-height: 100vh; display: flex; flex-direction: column; }
 
-    /* Сводка округа: погода, ход работ, новости; для префектуры — районы и лента дел. */
-    .dash { margin-top:18px; padding:24px 28px; background:rgba(255,255,255,.97); border:1px solid var(--line); border-radius:20px; }
-    .dash-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 16px; margin-bottom:14px; }
-    .dash-head h2 { margin:0; font-size:22px; }
-    .dash-head small { color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; }
-    .dash-grid { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1.1fr); gap:12px; }
-    .dash-card { min-width:0; padding:18px; border:1px solid var(--line); border-radius:16px; background:linear-gradient(180deg,#fff,#f8fbfa); animation:rise .4s cubic-bezier(.2,.7,.2,1) both; }
-    .dash-card h3 { display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:17px; }
-    .dash-card .muted { color:var(--muted); font-size:14px; line-height:1.5; }
-    .weather-now { display:flex; align-items:center; gap:14px; }
-    .weather-now .icon { font-size:44px; line-height:1; }
-    .weather-now b { font-size:38px; font-variant-numeric:tabular-nums; }
-    .weather-now span { display:block; color:var(--muted); font-size:14.5px; }
-    .weather-days { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:14px; }
-    .weather-days div { padding:8px 6px; border-radius:10px; background:#eef4f3; text-align:center; font-size:13.5px; line-height:1.35; }
-    .weather-days b { display:block; font-size:15px; }
-    .weather-tip { margin:12px 0 0; padding:10px 12px; border-radius:10px; background:#fff6d6; color:#6b4e00; font-size:14px; line-height:1.45; }
-    .weather-tip.calm { background:#e8f5f2; color:#245e55; }
-    .work-row { display:block; padding:8px 0; color:inherit; text-decoration:none; border-bottom:1px solid #edf1f1; }
-    .work-row:last-child { border-bottom:0; }
-    .work-row:hover .work-name { color:var(--accent); }
-    .work-line { display:flex; align-items:baseline; gap:8px; }
-    .work-name { flex:1; font-weight:700; font-size:15px; }
-    .work-pct { font-weight:800; font-size:16px; font-variant-numeric:tabular-nums; }
-    .work-bar { display:flex; height:10px; margin-top:6px; border-radius:999px; background:#e8eef0; overflow:hidden; }
-    .work-bar i { display:block; height:100%; transition:width .6s cubic-bezier(.2,.7,.2,1); }
-    .work-legend { margin-top:5px; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
-    .news-list { display:grid; gap:2px; margin:0; padding:0; list-style:none; }
-    .news-list a { display:block; padding:8px 10px; margin:0 -10px; border-radius:10px; color:var(--ink); font-size:15px; line-height:1.4; text-decoration:none; }
-    .news-list a:hover { background:var(--accent-soft); color:var(--accent); }
-    .news-list time { display:block; color:var(--muted); font-size:12.5px; }
-    .pref { margin-top:12px; padding:18px; border:1.5px dashed #b8c5c8; border-radius:16px; background:#fbfcfb; }
-    .pref-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
-    .pref-head h3 { flex:1; margin:0; font-size:17px; }
-    .pref button, .pref-login button { min-height:44px; padding:8px 16px; border:1px solid var(--accent); border-radius:10px; background:var(--accent); color:#fff; font:inherit; font-size:15px; font-weight:800; cursor:pointer; }
-    .pref button.ghost { background:#fff; color:var(--accent); }
-    .pref-login { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-    .pref-login input { flex:1 1 180px; min-height:44px; padding:8px 12px; border:1px solid #b8c5c8; border-radius:10px; font:inherit; font-size:15px; }
-    .pref-body { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:12px; margin-top:14px; }
-    .pref-table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
-    .pref-table th { padding:6px 8px; color:var(--muted); font-size:12.5px; font-weight:700; text-align:right; }
-    .pref-table th:first-child, .pref-table td:first-child { text-align:left; }
-    .pref-table td { padding:7px 8px; border-top:1px solid #edf1f1; text-align:right; }
-    .pref-table .cell { display:inline-block; min-width:46px; padding:2px 6px; border-radius:7px; font-weight:700; }
-    .feed { display:grid; gap:8px; margin:0; padding:0; list-style:none; max-height:420px; overflow:auto; }
-    .feed li { padding:8px 10px; border-radius:10px; background:#fff; border:1px solid #edf1f1; font-size:14px; line-height:1.4; }
-    .feed time { display:block; color:var(--muted); font-size:12.5px; }
-    .feed b { font-weight:800; }
-    .dash-error { color:#8a3b1f; }
-    @media (max-width:980px) { .dash-grid { grid-template-columns:1fr 1fr; } .dash-grid .news-card { grid-column:1 / -1; } .pref-body { grid-template-columns:1fr; } }
-    @media (max-width:600px) { .dash { padding:20px 16px; } .dash-grid { grid-template-columns:1fr; } .pref-table th:nth-child(n+4), .pref-table td:nth-child(n+4) { display:none; } }
+    /* ---------- Topbar ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      min-height: 68px; padding: 10px 24px;
+      background: rgba(246, 249, 249, .86);
+      border-bottom: 1px solid rgba(214, 225, 228, .85);
+      backdrop-filter: saturate(140%) blur(14px);
+      -webkit-backdrop-filter: saturate(140%) blur(14px);
+      transition: box-shadow .25s var(--ease), background .25s var(--ease);
+    }
+    .topbar.scrolled {
+      background: rgba(255, 255, 255, .92);
+      box-shadow: 0 8px 24px rgba(15, 36, 51, .08);
+    }
+    .topbar-inner {
+      width: min(100%, 1240px); margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      text-decoration: none; min-width: 0;
+    }
+    .brand-mark {
+      display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px;
+      overflow: hidden; border-radius: 10px;
+    }
+    .brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .brand strong { display: block; font-size: 17px; font-weight: 800; line-height: 1.15; letter-spacing: -.015em; }
+    .brand small { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+    .topbar-nav { display: flex; align-items: center; gap: 6px; }
+    .nav-pill {
+      padding: 7px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+      color: var(--ink-2); text-decoration: none; white-space: nowrap;
+      transition: background .18s var(--ease), color .18s var(--ease);
+    }
+    .nav-pill:hover, .nav-pill:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+    .search { position: relative; flex: 0 1 320px; min-width: 190px; }
+    .search input {
+      width: 100%; min-height: 44px; padding: 9px 56px 9px 40px;
+      border: 1px solid #c3d1d5; border-radius: 12px;
+      background: rgba(255, 255, 255, .94); font: inherit; font-size: 14.5px; color: var(--ink);
+      transition: border-color .18s var(--ease), box-shadow .18s var(--ease), background .18s var(--ease);
+    }
+    .search input:focus {
+      outline: none; border-color: var(--accent); background: #fff;
+      box-shadow: 0 0 0 4px rgba(11, 123, 116, .14);
+    }
+    .search-icon {
+      position: absolute; left: 13px; top: 50%; width: 17px; height: 17px;
+      transform: translateY(-50%); color: var(--muted); pointer-events: none;
+    }
+    .search-kbd {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--muted);
+      font-size: 11px; font-weight: 700; pointer-events: none;
+    }
+    .search-clear {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      width: 26px; height: 26px; border: 0; border-radius: 8px;
+      background: var(--surface); color: var(--muted); cursor: pointer;
+      font-size: 16px; line-height: 1; display: grid; place-items: center;
+    }
+    .search-clear:hover { background: var(--accent-soft); color: var(--accent); }
+
+    /* ---------- Main wrapper ---------- */
+    .catalog { width: min(100% - 32px, 1240px); margin: 22px auto 48px; }
+
+    /* ---------- Hero ---------- */
+    .hero {
+      position: relative; overflow: hidden;
+      padding: 34px 32px 28px;
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(15, 36, 51, .14);
+      background:
+        radial-gradient(640px 320px at 88% 0%, rgba(15, 157, 146, .34), transparent 62%),
+        radial-gradient(480px 300px at 14% 110%, rgba(217, 159, 43, .22), transparent 60%),
+        linear-gradient(135deg, #0d2536 0%, #103344 52%, #0c4d4d 100%);
+      color: #f4f8f9;
+      box-shadow: var(--shadow-lg);
+    }
+    .hero::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image: radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px);
+      background-size: 22px 22px;
+      mask-image: radial-gradient(ellipse 75% 85% at 75% 20%, #000 10%, transparent 75%);
+      -webkit-mask-image: radial-gradient(ellipse 75% 85% at 75% 20%, #000 10%, transparent 75%);
+    }
+    .hero-glow {
+      position: absolute; right: -90px; top: -110px; width: 340px; height: 340px;
+      border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, rgba(245, 200, 106, .22), transparent 65%);
+      animation: floatGlow 11s ease-in-out infinite alternate;
+    }
+    @keyframes floatGlow {
+      from { transform: translate(0, 0) scale(1); }
+      to { transform: translate(-28px, 24px) scale(1.12); }
+    }
+    .hero-top {
+      position: relative; z-index: 1;
+      display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 24px; align-items: end;
+    }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      margin: 0; padding: 5px 12px; border-radius: 999px;
+      background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .16);
+      color: #a9efe7; font-size: 11.5px; font-weight: 700;
+      letter-spacing: .07em; text-transform: uppercase;
+    }
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #3ce5b6;
+      box-shadow: 0 0 0 0 rgba(60, 229, 182, .6);
+      animation: pulse 2.2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(60, 229, 182, .55); }
+      70% { box-shadow: 0 0 0 9px rgba(60, 229, 182, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(60, 229, 182, 0); }
+    }
+    .hero h1 {
+      margin: 14px 0 8px; font-size: clamp(28px, 4.2vw, 42px);
+      line-height: 1.06; letter-spacing: -.03em; font-weight: 800;
+    }
+    .hero .intro {
+      max-width: 640px; margin: 0;
+      color: rgba(235, 244, 246, .82); font-size: 15.5px; line-height: 1.55;
+    }
+    .hero-stats {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    }
+    .hero-stat {
+      padding: 13px 15px; border-radius: 14px;
+      background: rgba(255, 255, 255, .08);
+      border: 1px solid rgba(255, 255, 255, .14);
+      backdrop-filter: blur(8px);
+      animation: rise .55s var(--ease) both;
+      animation-delay: var(--d, 0ms);
+    }
+    .hero-stat b {
+      display: block; font-size: 24px; font-weight: 800; line-height: 1.1;
+      letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: #fff;
+    }
+    .hero-stat:nth-child(1) b { color: #6fe3da; }
+    .hero-stat:nth-child(2) b { color: #ffffff; }
+    .hero-stat:nth-child(3) b { color: #f6c453; }
+    .hero-stat:nth-child(4) b { color: #6fe3da; }
+    .hero-stat span {
+      display: block; margin-top: 3px; font-size: 12px;
+      color: rgba(226, 240, 243, .78);
+    }
+
+    /* 5 perfectly balanced glassmorphic task tiles (Stitch Civic GIS) */
+    .tasks {
+      position: relative; z-index: 1;
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
+      margin-top: 24px;
+    }
+    .task-tile {
+      position: relative; overflow: hidden; min-width: 0;
+      display: flex; flex-direction: column; gap: 8px; min-height: 152px;
+      padding: 18px 16px 16px; border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, .07); color: #f4f9fa;
+      border: 1px solid rgba(255, 255, 255, .14);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      text-decoration: none;
+      box-shadow: 0 10px 26px rgba(6, 20, 30, .16);
+      transition: transform .24s var(--ease), box-shadow .24s var(--ease), border-color .2s var(--ease), background .22s var(--ease);
+      animation: rise .55s var(--ease) both;
+    }
+    .task-tile:nth-child(1) { animation-delay: .04s; }
+    .task-tile:nth-child(2) { animation-delay: .09s; }
+    .task-tile:nth-child(3) { animation-delay: .14s; }
+    .task-tile:nth-child(4) { animation-delay: .19s; }
+    .task-tile:nth-child(5) { animation-delay: .24s; }
+    .task-tile::before {
+      content: "→"; position: absolute; right: 14px; top: 18px;
+      color: rgba(255, 255, 255, .45); font-size: 16px; font-weight: 700;
+      transition: transform .22s var(--ease), color .22s var(--ease);
+    }
+    .task-tile::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(120deg, transparent 30%, rgba(111, 227, 218, .12) 50%, transparent 70%);
+      transform: translateX(-120%);
+      transition: transform .65s var(--ease);
+    }
+    .task-tile:hover::after { transform: translateX(120%); }
+    .task-tile:hover::before { transform: translateX(4px); color: #6fe3da; }
+    .task-tile:hover, .task-tile:focus-visible {
+      transform: translateY(-4px);
+      background: rgba(255, 255, 255, .12);
+      border-color: rgba(111, 227, 218, .55);
+      box-shadow: 0 18px 34px rgba(6, 20, 30, .28);
+      outline: none;
+    }
+    .task-tile:focus-visible, .map-card:focus-visible, .sao-d:focus-visible {
+      outline: 3px solid #f2b705; outline-offset: 2px;
+    }
+    .task-icon {
+      display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 2px;
+      border-radius: 11px;
+      background: rgba(15, 157, 146, .28);
+      border: 1px solid rgba(111, 227, 218, .35);
+      color: #8bf1e9;
+      transition: transform .24s var(--ease);
+    }
+    .task-tile:nth-child(2) .task-icon { background: rgba(14, 165, 233, .22); border-color: rgba(125, 211, 252, .35); color: #7dd3fc; }
+    .task-tile:nth-child(3) .task-icon { background: rgba(217, 159, 43, .22); border-color: rgba(246, 196, 83, .38); color: #f7cf73; }
+    .task-tile:nth-child(4) .task-icon { background: rgba(45, 212, 191, .22); border-color: rgba(94, 234, 212, .35); color: #7ff0e0; }
+    .task-tile:nth-child(5) .task-icon { background: rgba(74, 222, 128, .20); border-color: rgba(134, 239, 172, .35); color: #86efac; }
+    .task-tile:hover .task-icon { transform: scale(1.06) rotate(-3deg); }
+    .task-icon svg { width: 21px; height: 21px; }
+    .task-tile b { font-size: 16px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; color: #fff; padding-right: 18px; }
+    .task-tile span:last-child { color: rgba(226, 240, 243, .78); font-size: 12.8px; line-height: 1.4; }
+
+    /* ---------- Shared Section Surface ---------- */
+    .dash, .catalog-section {
+      margin-top: 20px; padding: 26px 28px;
+      background: rgba(255, 255, 255, .96);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      scroll-margin-top: 84px;
+    }
+    .reveal {
+      opacity: 0; transform: translateY(16px);
+      transition: opacity .55s var(--ease), transform .55s var(--ease);
+    }
+    .reveal.is-visible { opacity: 1; transform: none; }
+    .section-head {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 8px 16px; margin-bottom: 16px;
+    }
+    .section-head h2, .catalog-section h2 {
+      margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em;
+    }
+    .section-kicker {
+      display: block; margin-bottom: 3px;
+      color: var(--accent); font-size: 11.5px; font-weight: 800;
+      letter-spacing: .07em; text-transform: uppercase;
+    }
+    .catalog-section > .intro { margin: 4px 0 16px; color: var(--muted); font-size: 15px; max-width: 780px; }
+
+    /* ---------- Executive Showcase Dashboard ---------- */
+    .dash-meta {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums;
+    }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--accent-soft); color: #0b5d57;
+      font-size: 12px; font-weight: 700;
+    }
+    .live-badge i {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--done);
+      animation: pulse 2.2s infinite;
+    }
+    .icon-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      min-height: 36px; padding: 6px 12px; border-radius: 10px;
+      border: 1px solid var(--line); background: #fff; color: var(--ink-2);
+      font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: border-color .18s var(--ease), background .18s var(--ease), transform .18s var(--ease);
+    }
+    .icon-btn:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .icon-btn.spinning svg { animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* KPI Strip */
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      position: relative; padding: 16px 18px;
+      border: 1px solid var(--line); border-radius: var(--radius-md);
+      background: linear-gradient(180deg, #fff, #f7fbfb);
+      display: flex; flex-direction: column; gap: 8px;
+      transition: border-color .2s var(--ease), box-shadow .2s var(--ease), transform .2s var(--ease);
+    }
+    .kpi-card:hover { border-color: #9ec8c5; box-shadow: var(--shadow-md); transform: translateY(-2px); }
+    .kpi-label {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11.8px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+      white-space: nowrap;
+    }
+    .kpi-label span:last-child { flex: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .kpi-body { display: flex; align-items: center; gap: 14px; }
+    .kpi-val {
+      font-size: 28px; font-weight: 800; line-height: 1.05;
+      letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub { color: var(--muted); font-size: 12.8px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+    .donut-wrap { position: relative; flex: 0 0 68px; width: 68px; height: 68px; }
+    .donut-wrap svg { width: 68px; height: 68px; transform: rotate(-90deg); }
+    .donut-bg { fill: none; stroke: #e3ecee; stroke-width: 7; }
+    .donut-fg { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .9s var(--ease); }
+    .donut-text {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink);
+    }
+    .metro-mini-bar {
+      display: flex; height: 9px; border-radius: 999px; overflow: hidden; background: #e6eef0; gap: 1px;
+    }
+    .metro-mini-bar i { display: block; height: 100%; transition: width .8s var(--ease); }
+    .metro-dots { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .metro-dots b { color: var(--ink); }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 0; }
+
+    /* Weather compact inside KPI card */
+    .weather-now { display: flex; align-items: center; gap: 10px; }
+    .weather-now .icon { font-size: 32px; line-height: 1; }
+    .weather-now b { font-size: 26px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .weather-now span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.3; }
+    .weather-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 8px; }
+    .weather-days div { padding: 5px 4px; border-radius: 8px; background: #eef4f4; text-align: center; font-size: 11.5px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+    .weather-days b { display: block; font-size: 11.5px; text-transform: uppercase; color: var(--ink-2); }
+    .weather-tip { margin: 8px 0 0; padding: 7px 10px; border-radius: 9px; background: var(--gold-soft); color: #6a4c00; font-size: 12px; line-height: 1.35; }
+    .weather-tip.calm { background: var(--accent-soft); color: #19554d; }
+
+    /* Main Dashboard 2-col layout */
+    .dash-main {
+      display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, .92fr); gap: 14px;
+    }
+    .dash-card {
+      min-width: 0; padding: 20px;
+      border: 1px solid var(--line); border-radius: var(--radius-md);
+      background: linear-gradient(180deg, #fff, #f8fbfb);
+    }
+    .dash-card-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px 12px; margin-bottom: 12px;
+    }
+    .dash-card h3 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.015em; }
+    .dash-card .muted { color: var(--muted); font-size: 13.5px; line-height: 1.45; margin: 6px 0 0; }
+    .status-legend {
+      display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 10px;
+      font-size: 12px; color: var(--muted);
+    }
+    .work-row {
+      display: block; padding: 11px 12px; margin: 0 -12px;
+      border-radius: 12px; color: inherit; text-decoration: none;
+      border-bottom: 1px solid var(--line-soft);
+      transition: background .18s var(--ease), transform .18s var(--ease);
+    }
+    .work-row:last-of-type { border-bottom: 0; }
+    .work-row:hover { background: #f1f8f7; transform: translateX(3px); }
+    .work-line { display: flex; align-items: baseline; gap: 10px; }
+    .work-name { flex: 1; font-weight: 700; font-size: 14.5px; }
+    .work-pct { font-weight: 800; font-size: 15.5px; font-variant-numeric: tabular-nums; color: var(--accent); }
+    .work-bar {
+      display: flex; height: 10px; margin-top: 7px; border-radius: 999px;
+      background: #e6eef0; overflow: hidden;
+    }
+    .work-bar i { display: block; height: 100%; width: 0; transition: width .85s var(--ease); }
+    .work-legend { margin-top: 5px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .dash-error { color: #9c3123; }
+
+    /* Real Interactive SAO SVG District Map */
+    .map-card-box { display: flex; flex-direction: column; }
+    .seg-tabs {
+      position: relative; display: inline-flex; flex-wrap: wrap; gap: 3px;
+      padding: 3px; border-radius: 11px; background: #e9f0f1;
+    }
+    .seg-tabs button {
+      position: relative; z-index: 1; border: 0; background: transparent;
+      padding: 5px 10px; border-radius: 8px;
+      font: inherit; font-size: 12.2px; font-weight: 700; color: var(--muted);
+      cursor: pointer; transition: color .18s var(--ease), background .18s var(--ease), box-shadow .18s var(--ease);
+    }
+    .seg-tabs button.active {
+      background: #fff; color: var(--ink);
+      box-shadow: 0 2px 6px rgba(15, 36, 51, .10);
+    }
+    .sao-map-wrap {
+      position: relative; display: grid; place-items: center;
+      flex: 1; min-height: 290px; margin-top: 8px; padding: 8px;
+      border-radius: 14px; background: radial-gradient(circle at 50% 45%, #f0f7f6, #e5eef0);
+      border: 1px solid var(--line-soft);
+    }
+    .sao-map-wrap svg {
+      width: 100%; max-width: 280px; height: auto; max-height: 330px; overflow: visible;
+    }
+    .sao-d {
+      fill: #c9e1df; stroke: #ffffff; stroke-width: 1.6; stroke-linejoin: round;
+      cursor: pointer; outline: none;
+      opacity: 0; transform-origin: center;
+      animation: mapPop .45s var(--ease) forwards;
+      animation-delay: calc(var(--i, 0) * 24ms);
+      transition: fill .32s var(--ease), transform .18s var(--ease), filter .18s var(--ease), stroke .18s var(--ease);
+    }
+    @keyframes mapPop {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .sao-d:hover, .sao-d.is-active, .sao-d:focus-visible {
+      stroke: #0f2433; stroke-width: 2.2;
+      filter: drop-shadow(0 4px 10px rgba(15, 36, 51, .28)) brightness(1.04);
+    }
+    .map-tooltip {
+      position: absolute; z-index: 5; pointer-events: none;
+      min-width: 175px; max-width: 225px; padding: 9px 12px;
+      border-radius: 12px; background: rgba(15, 36, 51, .95); color: #f3f7f8;
+      box-shadow: 0 10px 26px rgba(10, 24, 34, .28);
+      font-size: 12.5px; line-height: 1.4; font-variant-numeric: tabular-nums;
+      opacity: 0; transform: translate(-50%, -105%) scale(.96);
+      transition: opacity .15s var(--ease), transform .15s var(--ease);
+    }
+    .map-tooltip.show { opacity: 1; transform: translate(-50%, -108%) scale(1); }
+    .map-tooltip b { display: block; font-size: 13.5px; color: #fff; margin-bottom: 2px; }
+    .map-tooltip .tt-metro { color: #9debe3; }
+    .map-legend {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 8px; font-size: 11.8px; color: var(--muted);
+    }
+    .scale-bar { display: inline-flex; align-items: center; gap: 6px; }
+    .scale-bar i {
+      display: inline-block; width: 72px; height: 7px; border-radius: 999px;
+      background: linear-gradient(90deg, #dde7e9, #77c2bc, #0b7b74);
+    }
+
+    /* Highlights / New Digitizations Strip */
+    .highlights-box { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--line-soft); }
+    /* Pill filter tabs for highlights (Stitch Civic GIS) */
+    #hlTabs { background: transparent; padding: 0; gap: 6px; }
+    #hlTabs button {
+      border: 1px solid var(--line); border-radius: 999px;
+      padding: 6px 13px; background: #fff; color: var(--ink-2);
+    }
+    #hlTabs button:hover { border-color: var(--accent); color: var(--accent); }
+    #hlTabs button.active {
+      background: #0f3b3e; border-color: #0f3b3e; color: #fff;
+      box-shadow: 0 4px 12px rgba(15, 59, 62, .22);
+    }
+    .highlights-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .highlights-head h3 { margin: 0; font-size: 17px; font-weight: 800; }
+    .hl-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    }
+    .hl-card {
+      display: flex; flex-direction: column; gap: 5px;
+      padding: 13px 14px; border-radius: 13px;
+      border: 1px solid var(--line); background: #fbfdfd;
+      text-decoration: none; color: inherit;
+      transition: transform .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease);
+    }
+    a.hl-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-sm); }
+    .hl-tag {
+      display: inline-flex; align-items: center; gap: 5px; align-self: flex-start;
+      padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase;
+      background: var(--accent-soft); color: var(--accent);
+    }
+    .hl-tag.dts { background: #fce8f0; color: var(--dts); }
+    .hl-tag.parks { background: #e8f5e9; color: var(--parks); }
+    .hl-tag.odh { background: #e0f2f4; color: var(--odh); }
+    .hl-tag.gold { background: var(--gold-soft); color: #7a5700; }
+    .hl-card b { font-size: 20px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .hl-card p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+    .hl-note { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    /* News & Prefecture Grid */
+    .dash-bottom {
+      display: grid; grid-template-columns: 1fr; gap: 14px;
+      margin-top: 14px;
+    }
+    .news-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .news-list a {
+      display: block; height: 100%; padding: 11px 13px; margin: 0; border-radius: 12px;
+      background: #fff; border: 1px solid var(--line-soft);
+      color: var(--ink); font-size: 13.8px; line-height: 1.4; text-decoration: none;
+      transition: background .16s var(--ease), border-color .16s var(--ease), color .16s var(--ease), transform .16s var(--ease);
+    }
+    .news-list a:hover { background: var(--accent-soft); border-color: #9ec8c5; color: var(--accent); transform: translateY(-2px); }
+    .news-list time { display: block; color: var(--muted); font-size: 11.8px; font-weight: 600; margin-bottom: 3px; }
+
+    .pref {
+      padding: 18px 20px; border: 1.5px dashed #b9cace; border-radius: var(--radius-md);
+      background: linear-gradient(180deg, #fafdfd, #f3f8f8);
+    }
+    .pref-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .pref-head h3 { flex: 1; margin: 0; font-size: 16.5px; font-weight: 800; min-width: 220px; }
+    .pref button, .pref-login button {
+      min-height: 40px; padding: 7px 16px; border: 1px solid var(--accent);
+      border-radius: 10px; background: var(--accent); color: #fff;
+      font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+      transition: background .16s var(--ease), transform .16s var(--ease);
+    }
+    .pref button:hover, .pref-login button:hover { background: #096660; transform: translateY(-1px); }
+    .pref button.ghost { background: #fff; color: var(--accent); }
+    .pref button.ghost:hover { background: var(--accent-soft); }
+    .pref-login { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .pref-login input {
+      flex: 1 1 170px; min-height: 40px; padding: 8px 12px;
+      border: 1px solid #b8c5c8; border-radius: 10px; font: inherit; font-size: 14px; background: #fff;
+    }
+    .pref-login input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(11, 123, 116, .14); }
+    .pref-body { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; margin-top: 14px; align-items: start; }
+    .pref-table-wrap { overflow-x: auto; border-radius: 12px; background: #fff; border: 1px solid var(--line-soft); }
+    .pref-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+    .pref-table th {
+      padding: 9px 10px; color: var(--muted); font-size: 11.8px; font-weight: 800;
+      text-align: right; background: #f4f8f8; text-transform: uppercase; letter-spacing: .03em;
+      cursor: pointer; user-select: none; white-space: nowrap;
+    }
+    .pref-table th:first-child, .pref-table td:first-child { text-align: left; }
+    .pref-table td { padding: 8px 10px; border-top: 1px solid var(--line-soft); text-align: right; white-space: nowrap; }
+    .pref-table th[data-sort]::after { content: " ↕"; opacity: .45; font-size: 10.5px; }
+    .pref-table th.sorted-asc::after { content: " ↑"; opacity: 1; color: var(--accent); }
+    .pref-table th.sorted-desc::after { content: " ↓"; opacity: 1; color: var(--accent); }
+    .pref-table td:first-child { font-weight: 700; color: var(--ink); }
+    .pref-table tbody tr { transition: background .15s var(--ease); }
+    .pref-table tbody tr:hover, .pref-table tbody tr.is-active { background: var(--accent-soft); }
+    .pref-table .num-cell { color: var(--ink-2); font-weight: 600; }
+    .pref-table .cell { display: inline-block; min-width: 46px; padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 12.5px; }
+    .feed { display: grid; gap: 7px; margin: 0; padding: 12px; list-style: none; max-height: 390px; overflow: auto; background: #fff; border: 1px solid var(--line-soft); border-radius: 12px; }
+    .feed li {
+      position: relative; padding: 6px 8px 8px 20px; border-radius: 0;
+      background: transparent; border: 0; border-bottom: 1px solid var(--line-soft);
+      font-size: 13px; line-height: 1.4;
+    }
+    .feed li:last-child { border-bottom: 0; padding-bottom: 2px; }
+    .feed li::before {
+      content: ""; position: absolute; left: 5px; top: 12px;
+      width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+    }
+    .feed li.tone-done::before { background: var(--done); }
+    .feed li.tone-rework::before { background: var(--rework); }
+    .feed li.tone-update::before { background: var(--progress); }
+    .feed time { display: block; color: var(--muted); font-size: 11.5px; }
+    .feed b { font-weight: 800; }
+
+    /* ---------- Catalog Cards & District Chips ---------- */
+    .map-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .map-list.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .map-list.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .map-card {
+      display: flex; flex-direction: column; min-height: 168px; padding: 18px;
+      border: 1px solid var(--line); border-radius: var(--radius-md);
+      background: linear-gradient(180deg, #fff, #fafdfd);
+      color: inherit; text-decoration: none;
+      transition: border-color .2s var(--ease), transform .22s var(--ease), box-shadow .22s var(--ease);
+    }
+    .map-card:hover {
+      border-color: var(--accent);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-3px);
+    }
+    .card-top { display: flex; align-items: center; gap: 11px; }
+    .card-icon {
+      display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px;
+      border-radius: 11px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      transition: transform .22s var(--ease), background .2s var(--ease), color .2s var(--ease);
+    }
+    .map-list .map-card:nth-child(4n+2) .card-icon { background: #e6f4f7; color: #007380; }
+    .map-list .map-card:nth-child(4n+3) .card-icon { background: #fff4da; color: #9a6700; }
+    .map-list .map-card:nth-child(4n+4) .card-icon { background: #e8f5e9; color: #2e7d32; }
+    #review .card-icon { background: #eef3fb; color: #1d4ed8; }
+    #review .map-card:nth-child(3n+2) .card-icon { background: #e5f5f3; color: #0b7b74; }
+    #review .map-card:nth-child(3n+3) .card-icon { background: #fff4da; color: #9a6700; }
+    #print .card-icon { background: #f1f5f6; color: #334e5e; }
+    .map-card:hover .card-icon { transform: scale(1.07); }
+    .card-icon svg { display: block; width: 20px; height: 20px; flex: none; }
+    .map-card h3 { margin: 0; font-size: 17px; line-height: 1.25; font-weight: 800; }
+    .map-card p { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.48; }
+    .data-scope {
+      margin-top: auto; padding-top: 12px;
+      color: #2d655f; font-size: 11.8px; font-weight: 800;
+      letter-spacing: .04em; text-transform: uppercase;
+    }
+    .direct-link {
+      margin-top: 7px; color: var(--accent); font-size: 14.5px; font-weight: 800;
+      display: inline-flex; align-items: center; gap: 4px;
+      transition: gap .18s var(--ease);
+    }
+    .map-card:hover .direct-link { gap: 8px; }
+
+    .districts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+    .district-chip {
+      flex-direction: row; align-items: center; gap: 9px;
+      min-height: 52px; padding: 10px 13px;
+      font-size: 14.8px; font-weight: 700;
+    }
+    .district-chip svg { flex: 0 0 18px; width: 18px; height: 18px; color: var(--accent); }
+    .district-chip .dc-name { flex: 1; min-width: 0; line-height: 1.2; }
+    .district-chip .dc-count {
+      font-style: normal; font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums;
+      padding: 2px 7px; border-radius: 999px; background: var(--surface); color: var(--muted);
+    }
+    .district-chip.is-active, .district-chip:hover {
+      background: var(--accent-soft); border-color: var(--accent);
+    }
+    .district-chip.is-active .dc-count, .district-chip:hover .dc-count {
+      background: #fff; color: var(--accent);
+    }
+
+    .section-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: 14.5px; }
+    .section-links a { color: var(--accent); font-weight: 800; text-decoration: none; }
+    .section-links a:hover { text-decoration: underline; }
+
+    /* Print collapsible */
+    .print-box > summary {
+      display: flex; align-items: center; gap: 12px; min-height: 44px;
+      list-style: none; cursor: pointer;
+    }
+    .print-box > summary::-webkit-details-marker { display: none; }
+    .print-box > summary h2 { margin: 0; flex: 1; }
+    .print-box > summary .count { color: var(--muted); font-size: 14px; font-weight: 600; }
+    .print-box > summary::after {
+      content: ""; width: 9px; height: 9px; margin: 0 6px 4px 0;
+      border-right: 2.5px solid var(--muted); border-bottom: 2.5px solid var(--muted);
+      transform: rotate(45deg); transition: transform .24s var(--ease);
+    }
+    .print-box[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
+    .print-box[open] .map-list { margin-top: 16px; animation: rise .32s var(--ease); }
+
+    /* Search filtering */
+    .no-results {
+      margin: 18px 0 0; padding: 24px; border: 1.5px dashed #b8c5c8;
+      border-radius: var(--radius-md); background: #fff; color: var(--muted);
+      font-size: 15.5px; text-align: center;
+    }
+    .is-filtered .catalog-section:not(.has-match),
+    .is-filtered .hero .tasks,
+    .is-filtered .hero-stats { display: none; }
+    .is-filtered .map-card:not(.match),
+    .is-filtered .dash { display: none; }
+
+    /* Footer */
+    .hub-footer {
+      width: min(100% - 32px, 1240px); margin: 0 auto 32px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px;
+      color: var(--muted); font-size: 12.8px;
+    }
+    .hub-footer a { color: var(--accent); font-weight: 700; text-decoration: none; }
+    .hub-footer a:hover { text-decoration: underline; }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1120px) {
+      .topbar-nav { display: none; }
+      .tasks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .map-list.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 920px) {
+      .hero-top { grid-template-columns: 1fr; }
+      .dash-main { grid-template-columns: 1fr; }
+      .dash-bottom { grid-template-columns: 1fr; }
+      .news-list { grid-template-columns: 1fr; }
+      .pref-body { grid-template-columns: 1fr; }
+      .map-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .districts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .topbar { padding: 10px 14px; }
+      .topbar-inner { flex-wrap: wrap; gap: 10px; }
+      .search { flex: 1 1 100%; }
+      .search-kbd { display: none; }
+      .catalog { width: min(100% - 20px, 1240px); margin: 12px auto 28px; }
+      .hero, .dash, .catalog-section { padding: 20px 16px; border-radius: 18px; }
+      .tasks { grid-template-columns: 1fr; gap: 8px; margin-top: 16px; }
+      .task-tile {
+        display: grid; grid-template-columns: 40px minmax(0, 1fr);
+        column-gap: 12px; row-gap: 2px; align-items: center;
+        min-height: 0; padding: 12px 32px 12px 12px;
+        background: rgba(255, 255, 255, .96); color: var(--ink);
+        border-color: rgba(255, 255, 255, .6);
+      }
+      .task-tile::before { color: #7c939d; top: 50%; transform: translateY(-50%); }
+      .task-tile:hover::before { transform: translate(3px, -50%); color: var(--accent); }
+      .task-icon { grid-row: 1 / 3; margin: 0; background: var(--accent-soft) !important; border-color: transparent !important; color: var(--accent) !important; }
+      .task-tile:nth-child(5) .task-icon { background: #e8f5e9 !important; color: #2e7d32 !important; }
+      .task-tile b { color: var(--ink); font-size: 15px; padding-right: 0; align-self: end; }
+      .task-tile span:last-child { color: var(--muted); font-size: 12.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: start; }
+      .kpi-strip, .hl-grid, .map-list, .map-list.two, .map-list.four { grid-template-columns: 1fr; }
+      .district-chip { padding: 10px 10px; font-size: 14px; }
+      .district-chip svg { display: none; }
+      .pref-table th:nth-child(n+4), .pref-table td:nth-child(n+4) { display: none; }
+    }
+    @media (max-width: 390px) {
+      .tasks { grid-template-columns: 1fr; }
+      .districts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .hero-stat { padding: 10px 11px; }
+      .hero-stat b { font-size: 19px; }
+      .hero-stat span { font-size: 11px; line-height: 1.25; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1 !important; transform: none !important; }
+      .sao-d { opacity: 1 !important; }
+    }
   </style>
-<link rel="stylesheet" href="../atlas-brand.css?v=20261021">
+  <link rel="stylesheet" href="../atlas-brand.css?v=20261021">
 </head>
 <body>
   <div class="app">
-    <header class="topbar">
-      <a class="brand" href="./"><span class="brand-mark atlas-emblem"><img src="../assets/sao-emblem.svg?v=20261021" alt="САО — Северный округ"></span><span><strong>Городской атлас САО</strong><small>Каталог карт и печатных форм</small></span></a>
-      <label class="search"><input id="hubSearch" type="search" placeholder="Найти карту или район" autocomplete="off" aria-label="Найти карту или район"></label>
+    <header class="topbar" id="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="./">
+          <span class="brand-mark atlas-emblem"><img src="../assets/sao-emblem.svg?v=20261021" alt="САО — Северный округ"></span>
+          <span><strong>Городской атлас САО</strong><small>Каталог карт и сводка округа</small></span>
+        </a>
+        <nav class="topbar-nav" aria-label="Быстрый переход">
+          <a class="nav-pill" href="#dashboard">Сводка</a>
+          <a class="nav-pill" href="#district-maps">Районы</a>
+          <a class="nav-pill" href="#interactive-heading">Карты</a>
+          <a class="nav-pill" href="#object-photo-maps">Оцифровка</a>
+          <a class="nav-pill" href="#review">Приёмка</a>
+          <a class="nav-pill" href="#print">Печать</a>
+        </nav>
+        <label class="search">
+          <svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="hubSearch" type="search" placeholder="Найти карту или район" autocomplete="off" aria-label="Найти карту или район">
+          <span class="search-kbd" id="searchKbd" aria-hidden="true">/</span>
+          <button type="button" class="search-clear" id="searchClear" aria-label="Очистить поиск" hidden>×</button>
+        </label>
+      </div>
     </header>
+
     <main class="catalog" id="catalog">
       <section class="hero" aria-labelledby="hub-title">
-        <p class="eyebrow">Навигация по атласу</p>
-        <h1 id="hub-title">Что нужно сделать?</h1>
-        <p class="intro">Выберите задачу — откроется нужная карта. Ниже — карты всех районов, рабочие карты, кабинеты приёмки и печатные формы.</p>
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-top">
+          <div>
+            <p class="hero-eyebrow"><span class="pulse-dot" aria-hidden="true"></span> Единый портал данных САО · 2026</p>
+            <h1 id="hub-title">Что нужно сделать?</h1>
+            <p class="intro">Выберите задачу — откроется нужная карта или кабинет. Ниже — показательная сводка работ по округу, интерактивная карта 16 районов, новые оцифровки и печатные формы.</p>
+          </div>
+          <div class="hero-stats" aria-label="Опубликованные данные округа">
+            <div class="hero-stat" style="--d:40ms"><b data-count="16">16</b><span>районов САО на отдельных картах</span></div>
+            <div class="hero-stat" style="--d:100ms"><b data-count="2294">2 294</b><span>дворовые территории в атласе</span></div>
+            <div class="hero-stat" style="--d:160ms"><b data-count="27029">27 029</b><span>урн в активном срезе МАФ</span></div>
+            <div class="hero-stat" style="--d:220ms"><b data-count="1815">1 815</b><span>подходов к метро ≤ 1 км (63,75 км)</span></div>
+          </div>
+        </div>
         <nav class="tasks" aria-label="Основные задачи">
-        <a class="task-tile" href="#district-maps"><span class="task-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg></span><b>Карта района</b><span>Граница, дворы и слои благоустройства, точки съёмки района.</span></a>
-        <a class="task-tile" href="../object-maps/"><span class="task-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-camera" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /> <circle cx="12" cy="13" r="3" /> </svg></span><b>Фотофиксация</b><span>Остановки, ПП и подъезды: съёмка по ведомости и с телефона.</span></a>
-        <a class="task-tile" href="../object-maps/tpu-parking.html"><span class="task-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-bus-front" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M4 6 2 7" /> <path d="M10 6h4" /> <path d="m22 7-2-1" /> <rect width="16" height="16" x="4" y="3" rx="2" /> <path d="M4 11h16" /> <path d="M8 15h.01" /> <path d="M16 15h.01" /> <path d="M6 19v2" /> <path d="M18 21v-2" /> </svg></span><b>ТПУ и парковки</b><span>Фото по заданию в слоты объектов: районы и АвД САО.</span></a>
-        <a class="task-tile" href="#review"><span class="task-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="m9 14 2 2 4-4" /> </svg></span><b>Приёмка фото</b><span>Для префектуры: принять фото или вернуть на доработку.</span></a>
-                <a class="task-tile" href="../flowerbeds/" data-search="цветники общая карта сао"><span class="task-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V10"/><path d="M12 15c-5 0-8-2.5-8-7 4.5 0 8 2 8 7Z"/><path d="M12 13c0-4.5 2.5-7 8-7 0 4.5-3 7-8 7Z"/></svg></span><b>Цветники САО</b><span>Общая карта округа: существующие и проектные цветники.</span></a>
+        <a class="task-tile" href="#district-maps"><span class="task-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg></span><b>Карта района</b><span>Граница, дворы, АСУ ОДС, подходы к метро и точки съёмки.</span></a>
+        <a class="task-tile" href="../object-maps/"><span class="task-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-camera" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg></span><b>Фотофиксация</b><span>Остановки, ПП и подъезды: съёмка по ведомости и с телефона.</span></a>
+        <a class="task-tile" href="../object-maps/tpu-parking.html"><span class="task-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-bus-front" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6 2 7"/><path d="M10 6h4"/><path d="m22 7-2-1"/><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M8 15h.01"/><path d="M16 15h.01"/><path d="M6 19v2"/><path d="M18 21v-2"/></svg></span><b>ТПУ и парковки</b><span>Фото по заданию в слоты объектов: районы и АвД САО.</span></a>
+        <a class="task-tile" href="#review"><span class="task-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><b>Приёмка фото</b><span>7 режимов проверки, лестницы, МАФ, ТПУ и фотофиксация.</span></a>
+        <a class="task-tile" href="../flowerbeds/" data-search="цветники общая карта сао дкр джкх 2027"><span class="task-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V10"/><path d="M12 15c-5 0-8-2.5-8-7 4.5 0 8 2 8 7Z"/><path d="M12 13c0-4.5 2.5-7 8-7 0 4.5-3 7-8 7Z"/></svg></span><b>Цветники САО</b><span>360 объектов: существующие, АВД 2027, ДКР и ДЖКХ.</span></a>
         </nav>
       </section>
 
-
-      <section class="dash" id="dashboard" aria-labelledby="dash-title">
-        <div class="dash-head"><h2 id="dash-title">Сводка округа</h2><small id="dashDate"></small></div>
-        <div class="dash-grid">
-          <article class="dash-card" aria-labelledby="weather-title"><h3 id="weather-title">Погода в САО</h3><div id="weather"><p class="muted">Загружаем прогноз…</p></div></article>
-          <article class="dash-card" aria-labelledby="work-title"><h3 id="work-title">Ход работ</h3><div id="work"><p class="muted">Загружаем сводку…</p></div></article>
-          <article class="dash-card news-card" aria-labelledby="news-title"><h3 id="news-title">Новости округа</h3><div id="news"><p class="muted">Загружаем новости…</p></div></article>
+      <section class="dash reveal is-visible" id="dashboard" aria-labelledby="dash-title">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">Показательный дашборд</span>
+            <h2 id="dash-title">Сводка округа и ход оцифровки</h2>
+          </div>
+          <div class="dash-meta">
+            <span class="live-badge" id="liveBadge"><i aria-hidden="true"></i> автообновление 1 мин</span>
+            <small id="dashDate"></small>
+            <button type="button" class="icon-btn" id="dashRefresh" aria-label="Обновить сводку">
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              Обновить
+            </button>
+          </div>
         </div>
-        <div class="pref" id="pref">
-          <div class="pref-head"><h3>Для префектуры: районы и что сейчас делается</h3><span id="prefWho" class="muted"></span><button type="button" id="prefLoginToggle">Войти</button><button type="button" class="ghost" id="prefLogout" hidden>Выйти</button></div>
-          <form class="pref-login" id="prefLogin" hidden><input id="prefName" placeholder="Логин префектуры" autocomplete="username" aria-label="Логин"><input id="prefPass" type="password" placeholder="Пароль" autocomplete="current-password" aria-label="Пароль"><button type="submit">Войти</button></form>
-          <p class="muted" id="prefNote">Разрез по районам и лента последних действий видны после входа учётной записью префектуры.</p>
-          <div class="pref-body" id="prefBody" hidden>
-            <div><table class="pref-table"><thead><tr><th>Район</th><th>Въездные группы</th><th>ДП/СП</th><th>Тротуары</th><th>ТПУ и парковки</th></tr></thead><tbody id="prefTable"></tbody></table></div>
-            <div><ul class="feed" id="feed"></ul></div>
+
+        <div class="kpi-strip">
+          <div class="kpi-card">
+            <div class="kpi-label"><span>Принято</span><span id="kpiDoneTotal">—</span></div>
+            <div class="kpi-body">
+              <div class="donut-wrap" aria-hidden="true">
+                <svg viewBox="0 0 76 76"><circle class="donut-bg" cx="38" cy="38" r="31"/><circle class="donut-fg" id="overallDonut" cx="38" cy="38" r="31" stroke-dasharray="194.78" stroke-dashoffset="194.78"/></svg>
+                <div class="donut-text" id="overallPct">—</div>
+              </div>
+              <div class="kpi-sub" id="overallSub">Живая сводка по открытым направлениям оцифровки из фотослужбы САО.</div>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label"><span>База АСУ ОДС</span><span>16 р-нов</span></div>
+            <div class="kpi-val" data-count="10035">10 035</div>
+            <div class="kpi-sub">подъездов · 30 716 тротуаров · 16 331 дорожка · 17 205 проездов</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label"><span>Метро ≤ 1 км</span><span>24 ст.</span></div>
+            <div class="kpi-val">63,75 км</div>
+            <div class="metro-mini-bar" role="img" aria-label="ДТС 297, парковые дорожки 216, тротуары ОДХ 1 302">
+              <i style="width:16.4%;background:var(--dts)" title="ДТС: 297"></i>
+              <i style="width:11.9%;background:var(--parks)" title="Парковые дорожки: 216"></i>
+              <i style="width:71.7%;background:var(--odh)" title="Тротуары ОДХ: 1 302"></i>
+            </div>
+            <div class="metro-dots">
+              <span><i class="dot" style="background:var(--dts)"></i>ДТС <b>297</b></span>
+              <span><i class="dot" style="background:var(--parks)"></i>Парки <b>216</b></span>
+              <span><i class="dot" style="background:var(--odh)"></i>ОДХ <b>1 302</b></span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label"><span id="weather-title">Погода в САО</span><span>Москва</span></div>
+            <div id="weather"><p class="muted">Загружаем прогноз…</p></div>
+          </div>
+        </div>
+
+        <div class="dash-main">
+          <article class="dash-card" aria-labelledby="work-title">
+            <div class="dash-card-head">
+              <h3 id="work-title">Ход работ по направлениям</h3>
+              <span class="muted" id="workUpdated" style="margin:0;font-size:12.5px"></span>
+            </div>
+            <div class="status-legend" aria-label="Обозначения статусов">
+              <span><i class="dot" style="background:var(--done)"></i>принято</span>
+              <span><i class="dot" style="background:var(--review)"></i>на проверке</span>
+              <span><i class="dot" style="background:var(--progress)"></i>в работе</span>
+              <span><i class="dot" style="background:var(--rework)"></i>на доработке</span>
+            </div>
+            <div id="work" aria-live="polite"><p class="muted">Загружаем сводку…</p></div>
+          </article>
+
+          <article class="dash-card map-card-box" aria-labelledby="sao-map-title">
+            <div class="dash-card-head">
+              <h3 id="sao-map-title">Карта 16 районов САО</h3>
+              <div class="seg-tabs" role="tablist" aria-label="Режим раскраски карты" id="mapModeTabs">
+                <button type="button" role="tab" aria-selected="true" class="active" data-map-mode="yards">Дворы</button>
+                <button type="button" role="tab" aria-selected="false" data-map-mode="metro">Метро 1 км</button>
+                <button type="button" role="tab" aria-selected="false" data-map-mode="progress" id="mapModeProgress" hidden>Приёмка</button>
+              </div>
+            </div>
+            <div class="sao-map-wrap" id="saoMapWrap">
+              <svg viewBox="0 0 360 480" role="img" aria-label="Интерактивная схема 16 районов Северного округа">
+              <path class="sao-d" data-slug="aeroport" data-name="Аэропорт" data-yards="163" data-dts="41" data-parks="59" data-odh="228" data-metro="328" data-cx="290.5" data-cy="382.2" d="M241.9,361.0L253.2,340.6L266.7,339.9L271.6,341.1L291.0,359.8L289.7,360.7L308.7,390.6L315.9,395.7L322.3,395.3L310.8,409.1L267.4,373.7L241.9,361.0Z" tabindex="0" role="link" aria-label="Аэропорт: 163 дворов, 328 подходов к метро" style="--i:0"/>
+              <path class="sao-d" data-slug="begovoy" data-name="Беговой" data-yards="123" data-dts="14" data-parks="0" data-odh="58" data-metro="72" data-cx="309.9" data-cy="416.0" d="M279.0,409.6L292.5,394.1L310.8,409.1L322.3,395.3L334.3,394.4L337.6,391.7L340.2,394.9L334.8,422.3L330.0,427.7L323.4,431.7L292.5,436.0L292.3,434.4L296.6,430.0L291.2,426.8L284.5,418.9L283.0,412.8L280.4,413.0L279.0,409.6Z" tabindex="0" role="link" aria-label="Беговой: 123 дворов, 72 подходов к метро" style="--i:1"/>
+              <path class="sao-d" data-slug="beskudnikovskiy" data-name="Бескудниковский" data-yards="138" data-dts="35" data-parks="49" data-odh="99" data-metro="183" data-cx="295.8" data-cy="221.4" d="M268.9,210.4L271.8,209.1L270.6,206.6L274.8,204.9L274.3,203.0L290.3,198.4L290.8,200.6L304.8,197.2L305.3,208.1L315.5,232.5L312.1,233.6L312.9,236.8L310.0,237.0L310.3,241.7L314.3,240.7L316.9,242.1L315.4,253.0L322.9,252.5L323.9,266.7L315.3,264.2L307.1,246.2L268.9,210.4Z" tabindex="0" role="link" aria-label="Бескудниковский: 138 дворов, 183 подходов к метро" style="--i:2"/>
+              <path class="sao-d" data-slug="voykovskiy" data-name="Войковский" data-yards="155" data-dts="35" data-parks="12" data-odh="109" data-metro="156" data-cx="223.2" data-cy="310.8" d="M204.0,280.3L205.8,284.9L221.9,285.2L236.3,291.2L240.4,299.7L239.1,302.0L248.0,311.9L247.3,312.8L253.6,327.0L251.3,332.8L256.2,335.3L253.2,340.6L238.6,341.3L211.6,339.3L213.2,327.4L220.3,318.8L217.6,312.5L212.5,314.1L205.2,312.8L201.1,313.6L196.5,306.2L201.7,309.6L202.6,308.1L206.7,308.1L208.4,304.3L207.5,301.9L205.3,301.7L205.2,298.9L207.7,297.7L206.2,294.8L203.7,296.5L198.2,285.2L200.8,283.6L199.7,282.8L200.2,280.8L204.0,280.3Z" tabindex="0" role="link" aria-label="Войковский: 155 дворов, 156 подходов к метро" style="--i:3"/>
+              <path class="sao-d" data-slug="vostochnoe-degunino" data-name="Восточное Дегунино" data-yards="97" data-dts="4" data-parks="1" data-odh="26" data-metro="31" data-cx="312.1" data-cy="204.3" d="M286.6,178.1L296.4,178.2L296.1,168.2L297.8,165.5L298.5,154.5L312.4,164.0L315.9,168.1L317.3,172.1L318.3,200.6L325.6,235.8L322.9,252.5L315.4,253.0L316.9,242.1L314.3,240.7L310.3,241.7L310.0,237.0L312.9,236.8L312.1,233.6L315.5,232.5L305.3,208.1L304.8,197.2L290.8,200.6L287.2,188.2L286.6,178.1Z" tabindex="0" role="link" aria-label="Восточное Дегунино: 97 дворов, 31 подходов к метро" style="--i:4"/>
+              <path class="sao-d" data-slug="golovinskiy" data-name="Головинский" data-yards="145" data-dts="13" data-parks="0" data-odh="67" data-metro="80" data-cx="257.6" data-cy="257.0" d="M189.4,264.2L202.2,259.8L218.9,259.4L244.7,244.0L237.6,233.3L243.7,229.0L249.2,221.8L290.1,254.6L300.2,266.5L259.0,282.2L258.1,280.5L253.8,281.3L248.2,289.0L235.7,290.4L221.9,285.2L205.8,284.9L204.0,280.3L200.2,280.8L201.9,278.7L198.3,275.9L197.7,271.1L196.3,275.0L192.3,273.0L189.4,264.2Z" tabindex="0" role="link" aria-label="Головинский: 145 дворов, 80 подходов к метро" style="--i:5"/>
+              <path class="sao-d" data-slug="dmitrovskiy" data-name="Дмитровский" data-yards="206" data-dts="17" data-parks="2" data-odh="34" data-metro="53" data-cx="264.0" data-cy="170.4" d="M227.4,165.0L263.8,137.6L280.2,131.9L281.1,138.3L285.0,144.6L298.5,154.5L297.8,165.5L296.1,168.2L296.4,178.2L286.6,178.1L287.2,188.2L290.3,198.4L274.3,203.0L274.8,204.9L270.6,206.6L271.8,209.1L268.9,210.4L264.6,205.0L246.8,172.6L239.6,179.5L227.4,165.0Z" tabindex="0" role="link" aria-label="Дмитровский: 206 дворов, 53 подходов к метро" style="--i:6"/>
+              <path class="sao-d" data-slug="zapadnoe-degunino" data-name="Западное Дегунино" data-yards="164" data-dts="11" data-parks="2" data-odh="24" data-metro="37" data-cx="274.1" data-cy="229.6" d="M198.3,180.6L209.4,173.9L211.2,168.8L214.0,173.9L223.0,168.3L225.6,164.2L239.6,179.5L246.8,172.6L264.8,205.3L270.9,212.9L307.1,246.2L315.3,264.2L307.7,263.8L300.2,266.5L290.1,254.6L198.3,180.6Z" tabindex="0" role="link" aria-label="Западное Дегунино: 164 дворов, 37 подходов к метро" style="--i:7"/>
+              <path class="sao-d" data-slug="koptevo" data-name="Коптево" data-yards="207" data-dts="0" data-parks="0" data-odh="0" data-metro="0" data-cx="257.2" data-cy="308.1" d="M235.7,290.4L248.2,289.0L253.8,281.3L258.1,280.5L259.0,282.2L300.2,266.5L306.9,274.6L281.2,291.0L272.8,298.5L269.6,304.2L270.7,317.7L269.4,325.9L276.7,336.7L280.2,348.6L274.8,343.2L269.9,340.4L253.2,340.6L256.2,335.3L251.3,332.8L253.6,327.0L247.3,312.8L248.0,311.9L239.1,302.0L240.4,299.7L235.7,290.4Z" tabindex="0" role="link" aria-label="Коптево: 207 дворов, 0 подходов к метро" style="--i:8"/>
+              <path class="sao-d" data-slug="levoberezhnyy" data-name="Левобережный" data-yards="137" data-dts="25" data-parks="27" data-odh="78" data-metro="130" data-cx="188.9" data-cy="225.0" d="M150.7,192.5L157.0,188.6L157.3,183.0L158.5,182.3L160.4,184.6L165.1,185.5L176.2,184.9L176.8,194.7L174.5,204.8L167.6,210.5L167.5,212.6L153.4,199.5L150.7,192.5ZM179.6,185.7L186.8,184.5L183.9,186.1L183.9,188.1L189.0,193.6L204.3,222.8L200.9,224.2L201.7,225.8L211.9,242.2L216.7,240.3L226.2,255.4L220.8,258.8L213.2,260.2L202.2,259.8L189.4,264.2L175.0,220.6L175.4,210.7L177.4,209.1L179.6,209.8L178.3,206.2L179.8,201.7L181.6,201.0L182.7,202.1L188.0,197.4L187.8,193.3L182.3,198.7L180.6,198.2L179.6,185.7Z" tabindex="0" role="link" aria-label="Левобережный: 137 дворов, 130 подходов к метро" style="--i:9"/>
+              <path class="sao-d" data-slug="molzhaninovskiy" data-name="Молжаниновский" data-yards="8" data-dts="0" data-parks="0" data-odh="0" data-metro="0" data-cx="73.6" data-cy="71.3" d="M19.8,66.5L24.5,63.2L26.2,64.6L25.6,62.4L35.3,55.3L43.1,60.8L49.0,55.7L44.4,52.1L45.2,51.4L41.4,45.8L33.7,37.6L32.2,38.7L27.2,28.5L25.6,21.9L34.3,16.7L34.1,14.8L37.9,15.8L44.3,14.0L45.0,14.9L40.7,19.1L40.1,22.2L43.0,26.2L45.1,24.9L48.9,28.1L52.1,22.8L54.7,23.6L54.5,20.6L56.4,20.0L55.2,18.8L56.7,17.3L72.7,17.3L78.0,18.9L76.8,23.3L84.5,29.5L87.1,28.5L86.2,25.5L88.1,24.4L93.6,24.4L95.4,27.2L98.8,26.7L97.3,31.8L99.2,34.8L117.4,29.1L119.1,26.1L117.6,24.9L120.4,22.9L122.2,25.2L123.6,23.6L124.9,24.3L125.8,22.2L128.4,22.5L129.5,25.0L133.1,25.5L133.1,29.0L136.4,29.7L134.2,33.2L134.3,39.0L129.1,39.9L127.5,42.1L120.9,43.0L117.2,56.5L115.8,57.0L116.9,66.9L119.9,73.3L119.8,76.6L116.7,79.7L119.8,83.9L120.1,88.4L117.3,90.8L102.7,85.9L98.6,97.2L99.9,101.3L104.5,107.5L89.5,118.3L76.4,119.1L67.4,125.7L62.5,112.3L62.9,109.4L70.4,99.9L78.2,96.8L51.5,76.1L42.1,84.7L35.0,88.8L34.9,83.2L30.5,73.8L26.6,69.4L19.8,66.5Z" tabindex="0" role="link" aria-label="Молжаниновский: 8 дворов, 0 подходов к метро" style="--i:10"/>
+              <path class="sao-d" data-slug="savelovskiy" data-name="Савёловский" data-yards="165" data-dts="20" data-parks="1" data-odh="129" data-metro="150" data-cx="317.4" data-cy="378.1" d="M289.7,360.7L291.0,359.8L296.5,363.7L302.3,365.0L330.8,357.8L333.4,368.2L334.9,388.0L337.6,391.7L334.3,394.4L315.9,395.7L308.1,390.0L289.7,360.7Z" tabindex="0" role="link" aria-label="Савёловский: 165 дворов, 150 подходов к метро" style="--i:11"/>
+              <path class="sao-d" data-slug="sokol" data-name="Сокол" data-yards="89" data-dts="29" data-parks="28" data-odh="74" data-metro="131" data-cx="239.4" data-cy="376.2" d="M211.6,339.3L238.6,341.3L253.2,340.6L241.9,361.0L253.8,366.5L250.7,389.7L232.1,394.7L230.6,385.9L212.8,346.7L211.6,339.3Z" tabindex="0" role="link" aria-label="Сокол: 89 дворов, 131 подходов к метро" style="--i:12"/>
+              <path class="sao-d" data-slug="timiryazevskiy" data-name="Тимирязевский" data-yards="142" data-dts="26" data-parks="15" data-odh="111" data-metro="152" data-cx="296.6" data-cy="311.1" d="M269.6,304.2L272.8,298.5L281.2,291.0L306.9,274.6L300.2,266.5L310.0,263.6L323.9,266.7L329.8,289.1L328.5,294.4L323.0,304.6L323.0,325.7L327.6,338.9L329.1,349.4L336.0,357.1L303.6,364.9L299.1,364.6L293.0,361.7L280.2,348.6L276.7,336.7L269.4,325.9L270.7,317.7L269.6,304.2Z" tabindex="0" role="link" aria-label="Тимирязевский: 142 дворов, 152 подходов к метро" style="--i:13"/>
+              <path class="sao-d" data-slug="hovrino" data-name="Ховрино" data-yards="224" data-dts="11" data-parks="6" data-odh="59" data-metro="76" data-cx="214.1" data-cy="207.7" d="M183.9,186.1L198.3,180.6L249.2,221.8L243.7,229.0L237.6,233.3L244.7,244.0L226.2,255.4L216.7,240.3L211.9,242.2L200.9,224.2L204.3,222.8L189.0,193.6L183.9,188.1L183.9,186.1Z" tabindex="0" role="link" aria-label="Ховрино: 224 дворов, 76 подходов к метро" style="--i:14"/>
+              <path class="sao-d" data-slug="horoshevskiy" data-name="Хорошёвский" data-yards="131" data-dts="16" data-parks="14" data-odh="206" data-metro="236" data-cx="259.2" data-cy="416.0" d="M232.1,394.7L250.7,389.7L253.8,366.5L267.4,373.7L292.5,394.1L279.0,409.6L280.4,413.0L283.0,412.8L284.5,418.9L291.2,426.8L296.6,430.0L292.3,434.4L292.5,436.0L283.0,436.8L275.9,440.9L272.8,445.5L272.0,452.2L270.3,451.9L266.8,458.2L256.6,466.0L236.0,427.1L232.1,394.7Z" tabindex="0" role="link" aria-label="Хорошёвский: 131 дворов, 236 подходов к метро" style="--i:15"/>
+              </svg>
+              <div class="map-tooltip" id="mapTooltip" role="tooltip"></div>
+            </div>
+            <div class="map-legend">
+              <span id="mapLegendText">Нажмите на район, чтобы открыть его карту</span>
+              <span class="scale-bar"><span id="scaleMin">8</span><i></i><span id="scaleMax">224</span></span>
+            </div>
+          </article>
+        </div>
+
+        <div class="highlights-box">
+          <div class="highlights-head">
+            <h3>Актуальные данные и оцифровки</h3>
+            <div class="seg-tabs" role="tablist" aria-label="Фильтр показателей" id="hlTabs">
+              <button type="button" role="tab" aria-selected="true" class="active" data-hl="all">Все</button>
+              <button type="button" role="tab" aria-selected="false" data-hl="metro">Метро 1 км</button>
+              <button type="button" role="tab" aria-selected="false" data-hl="green">Цветники</button>
+              <button type="button" role="tab" aria-selected="false" data-hl="infra">Площадки и ТПУ</button>
+              <button type="button" role="tab" aria-selected="false" data-hl="odh">ОДХ</button>
+            </div>
+          </div>
+          <div class="hl-grid" id="hlGrid">
+            <a class="hl-card" data-cat="metro" href="../districts/">
+              <span class="hl-tag dts">ДТС · 1 км</span>
+              <b>297 дорожек</b>
+              <p>6,51 км у 23 станций в 14 районах (из 11 944 дорожек АСУ ОДС). Только префектуре.</p>
+            </a>
+            <a class="hl-card" data-cat="metro" href="../districts/">
+              <span class="hl-tag parks">Парки · 1 км</span>
+              <b>216 дорожек</b>
+              <p>8,97 км у 19 станций в 12 районах (из 5 067 парковых путей). Только префектуре.</p>
+            </a>
+            <a class="hl-card" data-cat="metro" href="../districts/">
+              <span class="hl-tag odh">ОДХ · 1 км</span>
+              <b>1 302 тротуара</b>
+              <p>48,27 км у 24 станций · 211 уникальных ОДХ (из 15 282 тротуаров). Только префектуре.</p>
+            </a>
+            <a class="hl-card" data-cat="green" href="../flowerbeds/">
+              <span class="hl-tag parks">Цветники</span>
+              <b>360 объектов</b>
+              <p>260 существующих, 60 АВД города · 2027, 23 ДКР и 17 ДЖКХ на общей карте САО.</p>
+            </a>
+            <a class="hl-card" data-cat="infra" href="../dp-sp-cabinet/">
+              <span class="hl-tag gold">ДП / СП и МАФ</span>
+              <b>3 092 площадки</b>
+              <p>2 254 детские и 838 спортивных; учёт МАФ (включая урны и лавочки) и загрузка с устройства.</p>
+            </a>
+            <a class="hl-card" data-cat="infra" href="../districts/review.html#stairs">
+              <span class="hl-tag">Лестницы</span>
+              <b>758 точек</b>
+              <p>Актуальный каталог по 16 районам после снятия 47 отсутствующих объектов (08.12.2026).</p>
+            </a>
+            <a class="hl-card" data-cat="infra" href="../object-maps/tpu-parking.html">
+              <span class="hl-tag">ТПУ и парковки</span>
+              <b>29 ТПУ · 633</b>
+              <p>633 парковки и 3 338 карманов из АСУ ОДХ со слотами фотосъёмки и приёмкой.</p>
+            </a>
+            <a class="hl-card" data-cat="odh" href="../odh-map/">
+              <span class="hl-tag odh">ОДХ и зима</span>
+              <b>688 объектов</b>
+              <p>Очереди 98 / 318 / 272 · 402 площадки СММ · 451 контейнер ПГМ · 20 медучреждений · 3 сухие свалки.</p>
+            </a>
+          </div>
+          <p class="hl-note">Срез подходов к метро рассчитан 16.12.2026 по открытым данным OSM (от 13.12.2026) с подсветкой исходных полигонов АСУ ОДС. На районных картах работает резервная цепочка: Яндекс Карты → SAO Maps Light (CARTO) → локальные слои.</p>
+        </div>
+
+        <div class="dash-bottom">
+          <article class="dash-card news-card" aria-labelledby="news-title">
+            <h3 id="news-title">Новости округа</h3>
+            <div id="news" style="margin-top:10px"><p class="muted">Загружаем новости…</p></div>
+          </article>
+
+          <div class="pref" id="pref">
+            <div class="pref-head">
+              <h3>Для префектуры: разрез по районам и лента дел</h3>
+              <span id="prefWho" class="muted" style="margin:0"></span>
+              <button type="button" id="prefLoginToggle">Войти</button>
+              <button type="button" class="ghost" id="prefLogout" hidden>Выйти</button>
+            </div>
+            <form class="pref-login" id="prefLogin" hidden>
+              <input id="prefName" placeholder="Логин префектуры" autocomplete="username" aria-label="Логин">
+              <input id="prefPass" type="password" placeholder="Пароль" autocomplete="current-password" aria-label="Пароль">
+              <button type="submit">Войти</button>
+            </form>
+            <p class="muted" id="prefNote">Разрез по районам, режим «Приёмка» на карте САО и лента последних действий видны после входа учётной записью префектуры.</p>
+            <div class="pref-body" id="prefBody" hidden>
+              <div class="pref-table-wrap">
+                <table class="pref-table" id="prefTableEl">
+                  <thead>
+                    <tr>
+                      <th data-sort="district">Район</th>
+                      <th data-sort="entrances">Въездные</th>
+                      <th data-sort="playgrounds">ДП/СП</th>
+                      <th data-sort="sidewalks">Тротуары</th>
+                      <th data-sort="tpu">ТПУ</th>
+                      <th data-sort="avg">Итог</th>
+                    </tr>
+                  </thead>
+                  <tbody id="prefTable"></tbody>
+                </table>
+              </div>
+              <div><ul class="feed" id="feed"></ul></div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section class="catalog-section" id="district-maps" aria-labelledby="district-maps-heading">
+      <section class="catalog-section reveal" id="district-maps" aria-labelledby="district-maps-heading">
         <h2 id="district-maps-heading">Карты районов</h2>
-        <p class="intro">Отдельная карта на каждый муниципальный округ: граница района, дворовые территории и слои благоустройства по данным АСУ ОДС, точки съёмки района.</p>
+        <p class="intro">Отдельная карта на каждый муниципальный округ: граница, дворы, слои АСУ ОДС, точки съёмки и резервная подложка SAO Maps Light. Для префектуры доступны подходы ДТС, парковые дорожки и тротуары ОДХ к метро (≤ 1 000 м). Справа на плитке — число дворовых территорий.</p>
         <div class="districts">
-          <a class="map-card district-chip" href="../districts/aeroport.html" data-search="аэропорт карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Аэропорт</span></a>
-          <a class="map-card district-chip" href="../districts/begovoy.html" data-search="беговой карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Беговой</span></a>
-          <a class="map-card district-chip" href="../districts/beskudnikovskiy.html" data-search="бескудниковский карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Бескудниковский</span></a>
-          <a class="map-card district-chip" href="../districts/voykovskiy.html" data-search="войковский карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Войковский</span></a>
-          <a class="map-card district-chip" href="../districts/vostochnoe-degunino.html" data-search="восточное дегунино карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Восточное Дегунино</span></a>
-          <a class="map-card district-chip" href="../districts/golovinskiy.html" data-search="головинский карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Головинский</span></a>
-          <a class="map-card district-chip" href="../districts/dmitrovskiy.html" data-search="дмитровский карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Дмитровский</span></a>
-          <a class="map-card district-chip" href="../districts/zapadnoe-degunino.html" data-search="западное дегунино карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Западное Дегунино</span></a>
-          <a class="map-card district-chip" href="../districts/koptevo.html" data-search="коптево карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Коптево</span></a>
-          <a class="map-card district-chip" href="../districts/levoberezhnyy.html" data-search="левобережный карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Левобережный</span></a>
-          <a class="map-card district-chip" href="../districts/molzhaninovskiy.html" data-search="молжаниновский карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Молжаниновский</span></a>
-          <a class="map-card district-chip" href="../districts/savelovskiy.html" data-search="савёловский карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Савёловский</span></a>
-          <a class="map-card district-chip" href="../districts/sokol.html" data-search="сокол карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Сокол</span></a>
-          <a class="map-card district-chip" href="../districts/timiryazevskiy.html" data-search="тимирязевский карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Тимирязевский</span></a>
-          <a class="map-card district-chip" href="../districts/hovrino.html" data-search="ховрино карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Ховрино</span></a>
-          <a class="map-card district-chip" href="../districts/horoshevskiy.html" data-search="хорошёвский карта района"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg><span>Хорошёвский</span></a>
+          <a class="map-card district-chip" href="../districts/aeroport.html" data-slug="aeroport" data-search="аэропорт карта района 163 дворов" style="--d:0ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Аэропорт</span><em class="dc-count" title="Дворовые территории">163</em></a>
+          <a class="map-card district-chip" href="../districts/begovoy.html" data-slug="begovoy" data-search="беговой карта района 123 дворов" style="--d:22ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Беговой</span><em class="dc-count" title="Дворовые территории">123</em></a>
+          <a class="map-card district-chip" href="../districts/beskudnikovskiy.html" data-slug="beskudnikovskiy" data-search="бескудниковский карта района 138 дворов" style="--d:44ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Бескудниковский</span><em class="dc-count" title="Дворовые территории">138</em></a>
+          <a class="map-card district-chip" href="../districts/voykovskiy.html" data-slug="voykovskiy" data-search="войковский карта района 155 дворов" style="--d:66ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Войковский</span><em class="dc-count" title="Дворовые территории">155</em></a>
+          <a class="map-card district-chip" href="../districts/vostochnoe-degunino.html" data-slug="vostochnoe-degunino" data-search="восточное дегунино карта района 97 дворов" style="--d:88ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Восточное Дегунино</span><em class="dc-count" title="Дворовые территории">97</em></a>
+          <a class="map-card district-chip" href="../districts/golovinskiy.html" data-slug="golovinskiy" data-search="головинский карта района 145 дворов" style="--d:110ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Головинский</span><em class="dc-count" title="Дворовые территории">145</em></a>
+          <a class="map-card district-chip" href="../districts/dmitrovskiy.html" data-slug="dmitrovskiy" data-search="дмитровский карта района 206 дворов" style="--d:132ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Дмитровский</span><em class="dc-count" title="Дворовые территории">206</em></a>
+          <a class="map-card district-chip" href="../districts/zapadnoe-degunino.html" data-slug="zapadnoe-degunino" data-search="западное дегунино карта района 164 дворов" style="--d:154ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Западное Дегунино</span><em class="dc-count" title="Дворовые территории">164</em></a>
+          <a class="map-card district-chip" href="../districts/koptevo.html" data-slug="koptevo" data-search="коптево карта района 207 дворов" style="--d:176ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Коптево</span><em class="dc-count" title="Дворовые территории">207</em></a>
+          <a class="map-card district-chip" href="../districts/levoberezhnyy.html" data-slug="levoberezhnyy" data-search="левобережный карта района 137 дворов" style="--d:198ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Левобережный</span><em class="dc-count" title="Дворовые территории">137</em></a>
+          <a class="map-card district-chip" href="../districts/molzhaninovskiy.html" data-slug="molzhaninovskiy" data-search="молжаниновский карта района 8 дворов" style="--d:220ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Молжаниновский</span><em class="dc-count" title="Дворовые территории">8</em></a>
+          <a class="map-card district-chip" href="../districts/savelovskiy.html" data-slug="savelovskiy" data-search="савёловский карта района 165 дворов" style="--d:242ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Савёловский</span><em class="dc-count" title="Дворовые территории">165</em></a>
+          <a class="map-card district-chip" href="../districts/sokol.html" data-slug="sokol" data-search="сокол карта района 89 дворов" style="--d:264ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Сокол</span><em class="dc-count" title="Дворовые территории">89</em></a>
+          <a class="map-card district-chip" href="../districts/timiryazevskiy.html" data-slug="timiryazevskiy" data-search="тимирязевский карта района 142 дворов" style="--d:286ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Тимирязевский</span><em class="dc-count" title="Дворовые территории">142</em></a>
+          <a class="map-card district-chip" href="../districts/hovrino.html" data-slug="hovrino" data-search="ховрино карта района 224 дворов" style="--d:308ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Ховрино</span><em class="dc-count" title="Дворовые территории">224</em></a>
+          <a class="map-card district-chip" href="../districts/horoshevskiy.html" data-slug="horoshevskiy" data-search="хорошёвский карта района 131 дворов" style="--d:330ms"><svg aria-hidden="true" focusable="false" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="dc-name">Хорошёвский</span><em class="dc-count" title="Дворовые территории">131</em></a>
         </div>
-        <div class="section-links"><a href="../districts/">Все районы списком →</a></div>
+        <div class="section-links">
+          <a href="../districts/">Все районы списком →</a>
+          <a href="../dts-guide.html">Памятка по работе с ДТС →</a>
+        </div>
       </section>
 
-      <section class="catalog-section" aria-labelledby="interactive-heading">
+      <section class="catalog-section reveal" aria-labelledby="interactive-heading">
         <h2 id="interactive-heading">Рабочие карты</h2>
-        <p class="intro">Сводные карты САО для анализа данных и выгрузок.</p>
-        <div class="map-list">
+        <p class="intro">Сводные интерактивные карты САО для анализа данных, планирования и выгрузок.</p>
+        <div class="map-list four">
           <a class="map-card" href="../" data-search="дворы и участки сао районы, участки, места накопления отходов, детские и спортивные площадки, места хранения смм и слой урн сао. 2 294 дворовые территории · 16 районов">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-house" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> </svg></span><h3>Дворы и участки САО</h3></span>
-            <p>Районы, участки, места накопления отходов, детские и спортивные площадки, места хранения СММ и слой урн САО.</p>
-            <span class="data-scope">2 294 дворовые территории · 16 районов</span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-house" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><h3>Дворы и участки САО</h3></span>
+            <p>Районы, участки, МНО, детские и спортивные площадки, места хранения СММ и слой урн САО.</p>
+            <span class="data-scope">2 294 дворовые территории · 27 029 урн</span>
             <span class="direct-link">Открыть рабочую карту →</span>
           </a>
           <a class="map-card" href="../odh-map/" data-search="одх и очередность дороги, первая очередь, граница сао, медучреждения и служебные слои. выгрузка реестра и отчёта по маршрутам в excel и csv. 688 объектов одх · 98 в первой очереди">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-route" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="6" cy="19" r="3" /> <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" /> <circle cx="18" cy="5" r="3" /> </svg></span><h3>ОДХ и очередность</h3></span>
-            <p>Дороги, первая очередь, граница САО, медучреждения и служебные слои. Выгрузка реестра и отчёта по маршрутам в Excel и CSV.</p>
-            <span class="data-scope">688 объектов ОДХ · 98 в первой очереди</span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-route" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span><h3>ОДХ и очередность</h3></span>
+            <p>Очереди уборки, ПГМ, площадки СММ, снег, медучреждения и гидранты. Выгрузка в Excel и CSV.</p>
+            <span class="data-scope">688 объектов ОДХ · очереди 98 / 318 / 272</span>
             <span class="direct-link">Открыть рабочую карту →</span>
           </a>
           <a class="map-card" href="../odh-map/district-review.html" data-search="правки и приёмка одх районные правки, приёмка в единой базе и фото-метки, которыми управляет префектура. 16 районов · единый защищённый контур">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="m9 14 2 2 4-4" /> </svg></span><h3>Правки и приёмка ОДХ</h3></span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><h3>Правки и приёмка ОДХ</h3></span>
             <p>Районные правки, приёмка в единой базе и фото-метки, которыми управляет префектура.</p>
-            <span class="data-scope">16 районов · единый защищённый контур</span>
+            <span class="data-scope">16 районов · защищённый контур</span>
             <span class="direct-link">Открыть рабочий контур →</span>
+          </a>
+          <a class="map-card" href="../flowerbeds/" data-search="цветники сао существующие авд города 2027 дкр джкх панорамы 360 объектов">
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V10"/><path d="M12 15c-5 0-8-2.5-8-7 4.5 0 8 2 8 7Z"/><path d="M12 13c0-4.5 2.5-7 8-7 0 4.5-3 7-8 7Z"/></svg></span><h3>Цветники САО</h3></span>
+            <p>Существующие, АВД города · 2027, ДКР и ДЖКХ с фильтрами, балансодержателями и панорамами.</p>
+            <span class="data-scope">360 объектов · 260 / 60 / 23 / 17</span>
+            <span class="direct-link">Открыть карту цветников →</span>
           </a>
         </div>
       </section>
 
-      <section class="catalog-section" id="object-photo-maps" aria-labelledby="object-photo-maps-heading">
+      <section class="catalog-section reveal" id="object-photo-maps" aria-labelledby="object-photo-maps-heading">
         <h2 id="object-photo-maps-heading">Фотофиксация и оцифровка</h2>
         <p class="intro">Районы снимают объекты по районной ведомости на компьютере или по маршрутной очереди на телефоне. Фото уходят в общую защищённую службу.</p>
         <div class="map-list two">
           <a class="map-card" href="../object-maps/" data-search="фотофиксация объектов сао три набора на одной странице: остановки, пп и подъезды. вход по названию района, съёмка с gps, выгрузка excel и pdf. 811 остановок · 2 235 точек пп · 10 035 подъездов">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-camera" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /> <circle cx="12" cy="13" r="3" /> </svg></span><h3>Фотофиксация объектов САО</h3></span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-camera" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg></span><h3>Фотофиксация объектов САО</h3></span>
             <p>Три набора на одной странице: остановки, ПП и подъезды. Вход по названию района, съёмка с GPS, выгрузка Excel и PDF.</p>
             <span class="data-scope">811 остановок · 2 235 точек ПП · 10 035 подъездов</span>
             <span class="direct-link">Открыть фотофиксацию →</span>
           </a>
           <a class="map-card" href="../object-maps/tpu-parking.html" data-search="карта тпу и парковок контуры тпу и парковок, точки парковок и карманов из асу одх. в карточке объекта — слоты фото по заданию. 29 тпу · 633 парковки · 3 338 карманов">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-bus-front" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M4 6 2 7" /> <path d="M10 6h4" /> <path d="m22 7-2-1" /> <rect width="16" height="16" x="4" y="3" rx="2" /> <path d="M4 11h16" /> <path d="M8 15h.01" /> <path d="M16 15h.01" /> <path d="M6 19v2" /> <path d="M18 21v-2" /> </svg></span><h3>Карта ТПУ и парковок</h3></span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-bus-front" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6 2 7"/><path d="M10 6h4"/><path d="m22 7-2-1"/><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M8 15h.01"/><path d="M16 15h.01"/><path d="M6 19v2"/><path d="M18 21v-2"/></svg></span><h3>Карта ТПУ и парковок</h3></span>
             <p>Контуры ТПУ и парковок, точки парковок и карманов из АСУ ОДХ. В карточке объекта — слоты фото по заданию.</p>
             <span class="data-scope">29 ТПУ · 633 парковки · 3 338 карманов</span>
             <span class="direct-link">Открыть карту оцифровки →</span>
@@ -251,43 +1100,43 @@
         </div>
       </section>
 
-      <section class="catalog-section" id="review" aria-labelledby="review-heading">
-        <h2 id="review-heading">Приёмка фото</h2>
-        <p class="intro">Кабинеты префектуры: принять фото или вернуть на доработку с причиной. Вход учётной записью префектуры.</p>
+      <section class="catalog-section reveal" id="review" aria-labelledby="review-heading">
+        <h2 id="review-heading">Приёмка фото и оцифровка ДП/СП</h2>
+        <p class="intro">Кабинеты префектуры с горячими клавишами, причинами возврата на доработку и сводными Excel-отчётами. Вход учётной записью префектуры.</p>
         <div class="map-list">
           <a class="map-card" href="../review-cabinet/?api=https%3A%2F%2Fobhod-sao.ru%2Fphoto-api" data-search="остановки, пп, подъезды проверка фото фотофиксации, спорные фиксации, история проверок. вход учётной записью префектуры">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="m9 14 2 2 4-4" /> </svg></span><h3>Остановки, ПП, подъезды</h3></span>
-            <p>Проверка фото фотофиксации, спорные фиксации, история проверок.</p>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><h3>Остановки, ПП, подъезды</h3></span>
+            <p>Проверка фотофиксации, спорные снимки, история проверок и Excel-свод.</p>
             <span class="data-scope">Вход учётной записью префектуры</span>
             <span class="direct-link">Открыть кабинет приёмки →</span>
           </a>
           <a class="map-card" href="../object-maps/tpu-review.html" data-search="тпу и парковки очередь фото по заданию от районов и авд сао. фильтры по району и виду объекта. вход учётной записью префектуры">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="m9 14 2 2 4-4" /> </svg></span><h3>ТПУ и парковки</h3></span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><h3>ТПУ и парковки</h3></span>
             <p>Очередь фото по заданию от районов и АвД САО. Фильтры по району и виду объекта.</p>
             <span class="data-scope">Вход учётной записью префектуры</span>
             <span class="direct-link">Открыть кабинет приёмки →</span>
           </a>
-          <a class="map-card" href="../districts/review.html" data-search="точки съёмки районов фото въездных групп, площадок дп/сп и тротуаров с карт районов. вход учётной записью префектуры">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="m9 14 2 2 4-4" /> </svg></span><h3>Точки съёмки районов</h3></span>
-            <p>Фото въездных групп, площадок ДП/СП, тротуаров, ДТС, лестниц и парков с карт районов.</p>
-            <span class="data-scope">Вход учётной записью префектуры</span>
+          <a class="map-card" href="../districts/review.html" data-search="точки съёмки районов фото въездных групп, площадок дп/сп, тротуары дворы и одх, дтс, лестниц и парков с карт районов. вход учётной записью префектуры">
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><h3>Точки съёмки районов</h3></span>
+            <p>7 вкладок: въездные группы, ДП и СП, тротуары (дворы и ОДХ), ДТС, лестницы и парки.</p>
+            <span class="data-scope">7 режимов · 16 районов</span>
             <span class="direct-link">Открыть кабинет приёмки →</span>
           </a>
           <a class="map-card" href="../districts/review.html#stairs" data-search="лестницы оцифровка лестниц приёмка фото очередь сводка 758 точек">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="m9 14 2 2 4-4" /> </svg></span><h3>Приёмка лестниц</h3></span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><h3>Приёмка лестниц</h3></span>
             <p>Отдельная очередь фотографий лестниц, возврат на доработку и сводка по районам.</p>
             <span class="data-scope">758 лестниц · 16 районов</span>
             <span class="direct-link">Открыть кабинет приёмки →</span>
           </a>
-          <a class="map-card" href="../dp-sp-cabinet/" data-search="оцифровка дп/сп и маф детские спортивные площадки малые архитектурные формы, типы количество состояние фото маф. сводная google-таблица для сверки. вход учётной записью префектуры">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="m9 14 2 2 4-4" /> </svg></span><h3>Оцифровка ДП/СП и МАФ</h3></span>
-            <p>Новые общие фото площадок и фото обнаруженных МАФ. После завершения объект передаётся на приёмку.</p>
-            <span class="data-scope">Вход учётной записью префектуры</span>
+          <a class="map-card" href="../dp-sp-cabinet/" data-search="оцифровка дп/сп и маф детские спортивные площадки малые архитектурные формы урны лавочки типы количество состояние фото маф сводная google-таблица вход учётной записью префектуры">
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><h3>Оцифровка ДП/СП и МАФ</h3></span>
+            <p>Общие фото площадок, учёт МАФ (включая урны и лавочки), загрузка фото с устройства и Excel.</p>
+            <span class="data-scope">3 092 площадки · 2 254 ДП + 838 СП</span>
             <span class="direct-link">Открыть кабинет оцифровки →</span>
           </a>
-          <a class="map-card" href="../dp-sp-review/" data-search="приёмка отработанных детских спортивных площадок МАФ фото">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="m9 14 2 2 4-4" /> </svg></span><h3>Приёмка ДП/СП и МАФ</h3></span>
-            <p>Отработанные площадки, новые обзорные фото и МАФ. Принять объект или вернуть на доработку.</p>
+          <a class="map-card" href="../dp-sp-review/" data-search="приёмка отработанных детских спортивных площадок маф фото excel сводка">
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-clipboard-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><h3>Приёмка ДП/СП и МАФ</h3></span>
+            <p>Отработанные площадки, новые обзорные фото и МАФ. Сводка с тремя листами МАФ в Excel.</p>
             <span class="data-scope">Вход учётной записью префектуры</span>
             <span class="direct-link">Открыть кабинет приёмки →</span>
           </a>
@@ -298,54 +1147,105 @@
         <summary><h2 id="print-heading">Печатные формы</h2><span class="count">5 форм · A3, A1, 1000 × 1400 мм</span></summary>
         <div class="map-list">
           <a class="map-card" href="../yards-print/" data-search="дворы и участки — печать a3 карта дворовых территорий с фильтрами по району и участку для pdf. книжная форма a3 · дворы и объекты">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /> <rect x="6" y="14" width="12" height="8" rx="1" /> </svg></span><h3>Дворы и участки — печать A3</h3></span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></span><h3>Дворы и участки — печать A3</h3></span>
             <p>Карта дворовых территорий с фильтрами по району и участку для PDF.</p>
             <span class="data-scope">Книжная форма A3 · дворы и объекты</span>
             <span class="direct-link">Открыть печатную форму →</span>
           </a>
           <a class="map-card" href="../yards-print/print-a1.html" data-search="дворы и участки — печать a1 тот же лист для крупноформатной печати a1 (настенная карта, стенд). книжная форма a1 · дворы и объекты">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /> <rect x="6" y="14" width="12" height="8" rx="1" /> </svg></span><h3>Дворы и участки — печать A1</h3></span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></span><h3>Дворы и участки — печать A1</h3></span>
             <p>Тот же лист для крупноформатной печати A1 (настенная карта, стенд).</p>
             <span class="data-scope">Книжная форма A1 · дворы и объекты</span>
             <span class="direct-link">Открыть печатную форму →</span>
           </a>
           <a class="map-card" href="../odh-map/print-a3.html" data-search="одх — печать a3 карта объектов дорожного хозяйства для печати и pdf. легенда — как в эталонной карте очерёдности. книжная форма a3 · одх и очередность">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /> <rect x="6" y="14" width="12" height="8" rx="1" /> </svg></span><h3>ОДХ — печать A3</h3></span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></span><h3>ОДХ — печать A3</h3></span>
             <p>Карта объектов дорожного хозяйства для печати и PDF. Легенда — как в эталонной карте очерёдности.</p>
             <span class="data-scope">Книжная форма A3 · ОДХ и очередность</span>
             <span class="direct-link">Открыть печатную форму →</span>
           </a>
           <a class="map-card" href="../odh-map/print-a1.html" data-search="одх — печать a1 тот же лист для крупноформатной печати a1 (настенная карта, стенд). книжная форма a1 · одх и очередность">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /> <rect x="6" y="14" width="12" height="8" rx="1" /> </svg></span><h3>ОДХ — печать A1</h3></span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></span><h3>ОДХ — печать A1</h3></span>
             <p>Тот же лист для крупноформатной печати A1 (настенная карта, стенд).</p>
             <span class="data-scope">Книжная форма A1 · ОДХ и очередность</span>
             <span class="direct-link">Открыть печатную форму →</span>
           </a>
           <a class="map-card" href="../odh-map/print-1000x1400.html" data-search="одх — крупноформатная схема уборки очереди уборки улиц сао, векторные объекты и настройка вида перед печатью в pdf. лист 1000 × 1400 мм · одх и очередность">
-            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /> <rect x="6" y="14" width="12" height="8" rx="1" /> </svg></span><h3>ОДХ — крупноформатная схема уборки</h3></span>
+            <span class="card-top"><span class="card-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></span><h3>ОДХ — крупноформатная схема уборки</h3></span>
             <p>Очереди уборки улиц САО, векторные объекты и настройка вида перед печатью в PDF.</p>
             <span class="data-scope">Лист 1000 × 1400 мм · ОДХ и очередность</span>
             <span class="direct-link">Открыть крупноформатную форму →</span>
           </a>
         </div>
       </details>
-      <p class="no-results" id="noResults" hidden>Ничего не нашлось. Попробуйте название района или слово «печать», «фото», «ОДХ».</p>
+
+      <p class="no-results" id="noResults" hidden>Ничего не нашлось. Попробуйте название района или слово «печать», «фото», «ОДХ», «цветники», «лестницы».</p>
     </main>
+
+    <footer class="hub-footer">
+      <span>Городской атлас САО · данные АСУ ОДС, OpenStreetMap (ODbL) и фотослужбы префектуры САО</span>
+      <span><a href="../districts/">Районы</a> · <a href="../odh-map/">ОДХ</a> · <a href="../flowerbeds/">Цветники</a> · <a href="../object-maps/">Фотофиксация</a></span>
+    </footer>
   </div>
+
   <script>
   (() => {
-    // Поиск по каталогу: показывает подходящие карты и районы, остальное прячет.
+    // 1. Тень у шапки при прокрутке и плавное появление разделов.
+    const topbar = document.getElementById('topbar');
+    const onScroll = () => topbar.classList.toggle('scrolled', window.scrollY > 12);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const reveals = document.querySelectorAll('.reveal');
+    if (prefersReduced || !('IntersectionObserver' in window)) {
+      reveals.forEach((el) => el.classList.add('is-visible'));
+    } else {
+      const io = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            io.unobserve(entry.target);
+          }
+        }
+      }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+      reveals.forEach((el) => io.observe(el));
+    }
+
+    // 2. Анимация чисел KPI (с уважением к prefers-reduced-motion).
+    const formatInt = (n) => Math.round(n).toLocaleString('ru-RU');
+    document.querySelectorAll('[data-count]').forEach((el) => {
+      const target = Number(el.dataset.count);
+      if (!Number.isFinite(target) || prefersReduced) {
+        el.textContent = formatInt(target);
+        return;
+      }
+      const start = performance.now();
+      const duration = 850;
+      const tick = (now) => {
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = formatInt(target * eased);
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+
+    // 3. Поиск по каталогу (+ горячие клавиши "/" и Ctrl/Cmd+K).
     const input = document.getElementById('hubSearch');
+    const clearBtn = document.getElementById('searchClear');
+    const kbd = document.getElementById('searchKbd');
     const catalog = document.getElementById('catalog');
     const norm = (v) => String(v || '').toLowerCase().replace(/ё/g, 'е').trim();
     const cards = [...catalog.querySelectorAll('.map-card')];
     const sections = [...catalog.querySelectorAll('.catalog-section')];
-    input.addEventListener('input', () => {
+    const applySearch = () => {
       const q = norm(input.value);
+      clearBtn.hidden = !q;
+      kbd.hidden = Boolean(q);
       catalog.classList.toggle('is-filtered', Boolean(q));
       let found = 0;
       for (const card of cards) {
-        // Ищем по заголовку раздела, подписи и тексту карточки: «приёмка» найдёт все кабинеты приёмки.
         const text = (card.closest('.catalog-section')?.querySelector('h2')?.textContent || '') + ' ' + (card.dataset.search || '') + ' ' + card.textContent;
         const hit = q && norm(text).includes(q);
         card.classList.toggle('match', Boolean(hit));
@@ -354,33 +1254,180 @@
       for (const section of sections) {
         const hit = Boolean(q) && section.querySelector('.map-card.match') != null;
         section.classList.toggle('has-match', hit);
-        if (hit && section.tagName === 'DETAILS') section.open = true;
+        if (hit) {
+          section.classList.add('is-visible');
+          if (section.tagName === 'DETAILS') section.open = true;
+        }
       }
       document.getElementById('noResults').hidden = !q || found > 0;
-    });
+    };
+    input.addEventListener('input', applySearch);
+    clearBtn.addEventListener('click', () => { input.value = ''; applySearch(); input.focus(); });
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') { const first = catalog.querySelector('.map-card.match'); if (first) first.click(); }
-      if (event.key === 'Escape') { input.value = ''; input.dispatchEvent(new Event('input')); }
+      if (event.key === 'Escape') { input.value = ''; applySearch(); input.blur(); }
+    });
+    window.addEventListener('keydown', (event) => {
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (event.key === '/' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k')) {
+        event.preventDefault();
+        input.focus();
+      }
+    });
+
+    // 4. Фильтр плиток «Актуальные данные и оцифровки».
+    const hlTabs = document.getElementById('hlTabs');
+    const hlCards = [...document.querySelectorAll('#hlGrid .hl-card')];
+    hlTabs.addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-hl]');
+      if (!btn) return;
+      const mode = btn.dataset.hl;
+      hlTabs.querySelectorAll('button').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      hlCards.forEach((card) => {
+        const show = mode === 'all' || card.dataset.cat === mode;
+        card.hidden = !show;
+        if (show && !prefersReduced) {
+          card.style.animation = 'none';
+          card.offsetHeight;
+          card.style.animation = 'rise .32s cubic-bezier(.22,1,.36,1) both';
+        }
+      });
     });
   })();
   </script>
+
   <script>
   (() => {
     // Сводка округа. Погода — Open-Meteo, остальное — фотослужба (/dashboard/*).
     const API = 'https://obhod-sao.ru/photo-api';
     const TOKEN_KEY = 'sao-photo-token';
     const USER_KEY = 'sao-photo-user';
+    const DISTRICT_META = {"aeroport": {"name": "Аэропорт", "yards": 163, "dts": 41, "parks": 59, "odh": 228, "metro": 328}, "begovoy": {"name": "Беговой", "yards": 123, "dts": 14, "parks": 0, "odh": 58, "metro": 72}, "beskudnikovskiy": {"name": "Бескудниковский", "yards": 138, "dts": 35, "parks": 49, "odh": 99, "metro": 183}, "voykovskiy": {"name": "Войковский", "yards": 155, "dts": 35, "parks": 12, "odh": 109, "metro": 156}, "vostochnoe-degunino": {"name": "Восточное Дегунино", "yards": 97, "dts": 4, "parks": 1, "odh": 26, "metro": 31}, "golovinskiy": {"name": "Головинский", "yards": 145, "dts": 13, "parks": 0, "odh": 67, "metro": 80}, "dmitrovskiy": {"name": "Дмитровский", "yards": 206, "dts": 17, "parks": 2, "odh": 34, "metro": 53}, "zapadnoe-degunino": {"name": "Западное Дегунино", "yards": 164, "dts": 11, "parks": 2, "odh": 24, "metro": 37}, "koptevo": {"name": "Коптево", "yards": 207, "dts": 0, "parks": 0, "odh": 0, "metro": 0}, "levoberezhnyy": {"name": "Левобережный", "yards": 137, "dts": 25, "parks": 27, "odh": 78, "metro": 130}, "molzhaninovskiy": {"name": "Молжаниновский", "yards": 8, "dts": 0, "parks": 0, "odh": 0, "metro": 0}, "savelovskiy": {"name": "Савёловский", "yards": 165, "dts": 20, "parks": 1, "odh": 129, "metro": 150}, "sokol": {"name": "Сокол", "yards": 89, "dts": 29, "parks": 28, "odh": 74, "metro": 131}, "timiryazevskiy": {"name": "Тимирязевский", "yards": 142, "dts": 26, "parks": 15, "odh": 111, "metro": 152}, "hovrino": {"name": "Ховрино", "yards": 224, "dts": 11, "parks": 6, "odh": 59, "metro": 76}, "horoshevskiy": {"name": "Хорошёвский", "yards": 131, "dts": 16, "parks": 14, "odh": 206, "metro": 236}};
     const $ = (id) => document.getElementById(id);
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const num = (n) => Number(n || 0).toLocaleString('ru-RU');
     const pct = (part, total) => (total ? Math.round((part / total) * 100) : 0);
-    const COLORS = { done: '#0c7a5a', review: '#2a6fdb', progress: '#d99a00', rework: '#c22545' };
+    const COLORS = { done: '#0b7f5d', review: '#2563eb', progress: '#d98f00', rework: '#c81e46' };
+    const DONUT_CIRC = 194.78;
     const store = {
       get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
       set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (_) {} },
     };
 
     $('dashDate').textContent = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+
+    /* ---------- Интерактивная SVG-карта 16 районов САО ---------- */
+    const mapWrap = $('saoMapWrap');
+    const mapPaths = [...mapWrap.querySelectorAll('.sao-d')];
+    const mapTooltip = $('mapTooltip');
+    const mapModeTabs = $('mapModeTabs');
+    let mapMode = 'yards';
+    let districtProgress = new Map(); // slug -> { avg, by }
+    let tableRowsData = [];
+    let sortState = { key: 'district', dir: 1 };
+
+    const lerpColor = (a, b, t) => {
+      const k = Math.max(0, Math.min(1, t));
+      const r = Math.round(a[0] + (b[0] - a[0]) * k);
+      const g = Math.round(a[1] + (b[1] - a[1]) * k);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * k);
+      return `rgb(${r},${g},${bl})`;
+    };
+    const normName = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();
+    const NAME_TO_SLUG = Object.fromEntries(Object.entries(DISTRICT_META).map(([slug, m]) => [normName(m.name), slug]));
+
+    function paintMap() {
+      const scaleBar = document.querySelector('.scale-bar i');
+      if (mapMode === 'yards') {
+        $('scaleMin').textContent = '8';
+        $('scaleMax').textContent = '224';
+        $('mapLegendText').textContent = 'Число дворовых территорий · клик открывает карту';
+        scaleBar.style.background = 'linear-gradient(90deg, #dde7e9, #77c2bc, #0b7b74)';
+        for (const p of mapPaths) {
+          const t = Number(p.dataset.yards) / 224;
+          p.style.fill = lerpColor([221, 233, 235], [11, 123, 116], t);
+        }
+      } else if (mapMode === 'metro') {
+        $('scaleMin').textContent = '0';
+        $('scaleMax').textContent = '328';
+        $('mapLegendText').textContent = 'Подходы к метро ≤ 1 км (ДТС + парки + ОДХ)';
+        scaleBar.style.background = 'linear-gradient(90deg, #e5eaec, #6ab2bc, #006a78)';
+        for (const p of mapPaths) {
+          const v = Number(p.dataset.metro);
+          p.style.fill = v === 0 ? '#e6ebed' : lerpColor([180, 224, 228], [0, 106, 120], Math.pow(v / 328, 0.72));
+        }
+      } else if (mapMode === 'progress') {
+        $('scaleMin').textContent = '0%';
+        $('scaleMax').textContent = '100%';
+        $('mapLegendText').textContent = 'Средний процент принятых по 4 направлениям';
+        scaleBar.style.background = 'linear-gradient(90deg, #f3cdd5, #f5da88, #28a17d)';
+        for (const p of mapPaths) {
+          const info = districtProgress.get(p.dataset.slug);
+          if (!info || info.avg == null) {
+            p.style.fill = '#e2e9eb';
+          } else if (info.avg >= 80) {
+            p.style.fill = lerpColor([118, 204, 174], [11, 127, 93], (info.avg - 80) / 20);
+          } else if (info.avg >= 40) {
+            p.style.fill = lerpColor([247, 219, 132], [118, 204, 174], (info.avg - 40) / 40);
+          } else {
+            p.style.fill = lerpColor([240, 182, 194], [247, 219, 132], info.avg / 40);
+          }
+        }
+      }
+    }
+
+    function setActiveDistrict(slug, showTip = false, pathEl = null) {
+      mapPaths.forEach((p) => p.classList.toggle('is-active', Boolean(slug) && p.dataset.slug === slug));
+      document.querySelectorAll('.district-chip[data-slug]').forEach((c) => c.classList.toggle('is-active', Boolean(slug) && c.dataset.slug === slug));
+      document.querySelectorAll('#prefTable tr[data-slug]').forEach((r) => r.classList.toggle('is-active', Boolean(slug) && r.dataset.slug === slug));
+      if (!slug || !showTip) { mapTooltip.classList.remove('show'); return; }
+      const meta = DISTRICT_META[slug];
+      if (!meta) return;
+      const el = pathEl || mapPaths.find((p) => p.dataset.slug === slug);
+      const wrapRect = mapWrap.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      const left = Math.min(Math.max(box.left + box.width / 2 - wrapRect.left, 96), wrapRect.width - 96);
+      const top = Math.max(box.top - wrapRect.top + 8, 62);
+      const prog = districtProgress.get(slug);
+      const progLine = prog && prog.avg != null ? `<div>Принято: <b>${prog.avg}%</b></div>` : '';
+      mapTooltip.innerHTML = `<b>${esc(meta.name)}</b><div>Дворы: ${num(meta.yards)}</div><div class="tt-metro">Метро 1 км: ${num(meta.metro)} (${meta.dts}/${meta.parks}/${meta.odh})</div>${progLine}`;
+      mapTooltip.style.left = left + 'px';
+      mapTooltip.style.top = top + 'px';
+      mapTooltip.classList.add('show');
+    }
+
+    mapPaths.forEach((p) => {
+      const slug = p.dataset.slug;
+      p.addEventListener('mouseenter', () => setActiveDistrict(slug, true, p));
+      p.addEventListener('focus', () => setActiveDistrict(slug, true, p));
+      p.addEventListener('mouseleave', () => setActiveDistrict(null));
+      p.addEventListener('blur', () => setActiveDistrict(null));
+      p.addEventListener('click', () => { window.location.href = `../districts/${slug}.html`; });
+      p.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.location.href = `../districts/${slug}.html`; }
+      });
+    });
+    document.querySelectorAll('.district-chip[data-slug]').forEach((chip) => {
+      chip.addEventListener('mouseenter', () => setActiveDistrict(chip.dataset.slug, false));
+      chip.addEventListener('mouseleave', () => setActiveDistrict(null));
+    });
+    mapModeTabs.addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-map-mode]');
+      if (!btn || btn.hidden) return;
+      mapMode = btn.dataset.mapMode;
+      mapModeTabs.querySelectorAll('button').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      paintMap();
+    });
+    paintMap();
 
     /* ---------- Погода и подсказка для работ ---------- */
     const WMO = [[0, '☀️', 'ясно'], [2, '⛅', 'переменная облачность'], [3, '☁️', 'пасмурно'], [48, '🌫️', 'туман'], [57, '🌦️', 'морось'], [67, '🌧️', 'дождь'], [77, '❄️', 'снег'], [82, '🌧️', 'ливень'], [86, '🌨️', 'снегопад'], [99, '⛈️', 'гроза']];
@@ -395,10 +1442,10 @@
         const days = d.time.map((day, i) => `<div><b>${new Date(day).toLocaleDateString('ru-RU', { weekday: 'short' })}</b><span title="${sky(d.weather_code[i])[2]}">${sky(d.weather_code[i])[1]}</span> ${Math.round(d.temperature_2m_min[i])}…${Math.round(d.temperature_2m_max[i])}°</div>`).join('');
         let tip = 'Погода подходит для выездов и фотофиксации.';
         let calm = true;
-        if (d.snowfall_sum[0] > 0 || d.snowfall_sum[1] > 0) { tip = 'Ожидается снег: проверьте готовность уборочной техники и мест хранения СММ.'; calm = false; }
+        if (d.snowfall_sum[0] > 0 || d.snowfall_sum[1] > 0) { tip = 'Ожидается снег: проверьте технику и места хранения СММ.'; calm = false; }
         else if (d.temperature_2m_min[0] <= 0 && d.precipitation_probability_max[0] >= 40) { tip = 'Возможна гололедица: осадки при температуре около нуля.'; calm = false; }
-        else if (d.precipitation_probability_max[0] >= 60) { tip = 'Сегодня вероятен дождь: снимки могут получиться тёмными, планируйте съёмку на сухое время.'; calm = false; }
-        $('weather').innerHTML = `<div class="weather-now"><span class="icon" aria-hidden="true">${icon}</span><div><b>${Math.round(data.current.temperature_2m)}°</b><span>${text}, ветер ${Math.round(data.current.wind_speed_10m)} м/с</span></div></div>
+        else if (d.precipitation_probability_max[0] >= 60) { tip = 'Вероятен дождь: планируйте фотосъёмку на сухое время.'; calm = false; }
+        $('weather').innerHTML = `<div class="weather-now"><span class="icon" aria-hidden="true">${icon}</span><div><b>${Math.round(data.current.temperature_2m)}°</b><span>${text}, ${Math.round(data.current.wind_speed_10m)} м/с</span></div></div>
           <div class="weather-days">${days}</div><p class="weather-tip${calm ? ' calm' : ''}">${tip}</p>`;
       } catch (_) {
         $('weather').innerHTML = '<p class="muted dash-error">Прогноз сейчас недоступен.</p>';
@@ -408,18 +1455,36 @@
     /* ---------- Ход работ (открыто всем) ---------- */
     function workRow(row) {
       const done = pct(row.done, row.total);
-      const bar = ['done', 'review', 'progress', 'rework'].map((k) => `<i style="width:${row.total ? (row[k] / row.total) * 100 : 0}%;background:${COLORS[k]}"></i>`).join('');
+      const bars = ['done', 'review', 'progress', 'rework'].map((k) => {
+        const w = row.total ? (row[k] / row.total) * 100 : 0;
+        return `<i data-w="${w.toFixed(2)}%" style="background:${COLORS[k]}"></i>`;
+      }).join('');
       const extra = [row.review && `на проверке ${num(row.review)}`, row.rework && `на доработке ${num(row.rework)}`, row.empty && `без фото ${num(row.empty)}`].filter(Boolean).join(' · ');
       return `<a class="work-row" href="${esc(row.href)}"><span class="work-line"><span class="work-name">${esc(row.label)}</span><span class="work-pct">${done}%</span></span>
-        <span class="work-bar" role="img" aria-label="${esc(row.label)}: готово ${num(row.done)} из ${num(row.total)}">${bar}</span>
+        <span class="work-bar" role="img" aria-label="${esc(row.label)}: готово ${num(row.done)} из ${num(row.total)}">${bars}</span>
         <span class="work-legend">готово ${num(row.done)} из ${num(row.total)}${extra ? ' · ' + extra : ''}</span></a>`;
     }
     async function loadWork() {
       try {
         const data = await (await fetch(API + '/dashboard/summary', { cache: 'no-store' })).json();
-        $('work').innerHTML = data.digitizations.map(workRow).join('') + `<p class="muted">обновлено ${new Date(data.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</p>`;
+        const rows = Array.isArray(data.digitizations) ? data.digitizations : [];
+        $('work').innerHTML = rows.map(workRow).join('');
+        $('workUpdated').textContent = 'обновлено ' + new Date(data.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        requestAnimationFrame(() => {
+          document.querySelectorAll('#work .work-bar i[data-w]').forEach((i) => { i.style.width = i.dataset.w; });
+        });
+        const totalAll = rows.reduce((s, r) => s + Number(r.total || 0), 0);
+        const doneAll = rows.reduce((s, r) => s + Number(r.done || 0), 0);
+        const overall = pct(doneAll, totalAll);
+        $('overallPct').textContent = overall + '%';
+        $('kpiDoneTotal').textContent = num(doneAll);
+        $('overallDonut').style.strokeDashoffset = String(DONUT_CIRC * (1 - overall / 100));
+        $('overallSub').textContent = `Принято ${num(doneAll)} из ${num(totalAll)} объектов по ${rows.length} направлениям фотослужбы.`;
       } catch (_) {
         $('work').innerHTML = '<p class="muted dash-error">Сводка временно недоступна.</p>';
+        $('overallPct').textContent = '—';
+        $('kpiDoneTotal').textContent = 'офлайн';
+        $('overallSub').textContent = 'Живой API фотослужбы недоступен; локальные показатели атласа актуальны.';
       }
     }
 
@@ -429,18 +1494,17 @@
         const data = await (await fetch(API + '/dashboard/news')).json();
         if (!data.items.length) throw new Error('empty');
         const source = data.source === 'www.mos.ru' ? 'Новости Москвы с mos.ru — лента префектуры САО сейчас недоступна.' : 'Источник: ' + esc(data.source);
-        $('news').innerHTML = `<ul class="news-list">${data.items.slice(0, 5).map((n) => `<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${n.date ? `<time datetime="${esc(n.date)}">${new Date(n.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</time>` : ''}${esc(n.title)}</a></li>`).join('')}</ul><p class="muted">${source}</p>`;
+        $('news').innerHTML = `<ul class="news-list">${data.items.slice(0, 5).map((n) => `<li><a href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${n.date ? `<time datetime="${esc(n.date)}">${new Date(n.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</time>` : ''}${esc(n.title)}</a></li>`).join('')}</ul><p class="muted">${source}</p>`;
       } catch (_) {
-        $('news').innerHTML = '<p class="muted">Новости сейчас недоступны. <a href="https://sao.mos.ru/" target="_blank" rel="noopener">Сайт префектуры САО →</a></p>';
+        $('news').innerHTML = '<p class="muted">Новости сейчас недоступны. <a href="https://sao.mos.ru/" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700">Сайт префектуры САО →</a></p>';
       }
     }
 
-    /* ---------- Для префектуры: районы и лента дел ---------- */
+    /* ---------- Для префектуры: районы, сортировка и лента дел ---------- */
     const cell = (row) => {
-      if (!row || !row.total) return '<span class="cell">—</span>';
+      if (!row || !row.total) return '<span class="num-cell">—</span>';
       const value = pct(row.done, row.total);
-      const tone = value >= 80 ? '#e2f4ec' : value >= 40 ? '#fff3c4' : '#fdecef';
-      return `<span class="cell" style="background:${tone}" title="готово ${num(row.done)} из ${num(row.total)}${row.rework ? ', на доработке ' + num(row.rework) : ''}">${value}%</span>`;
+      return `<span class="num-cell" title="готово ${num(row.done)} из ${num(row.total)}${row.rework ? ', на доработке ' + num(row.rework) : ''}">${value}%</span>`;
     };
     const ago = (at) => {
       const min = Math.round((Date.now() - new Date(at)) / 60000);
@@ -449,6 +1513,37 @@
       if (min < 24 * 60) return Math.round(min / 60) + ' ч назад';
       return new Date(at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
     };
+    function renderPrefTable() {
+      const key = sortState.key;
+      const dir = sortState.dir;
+      document.querySelectorAll('#prefTableEl th[data-sort]').forEach((th) => {
+        th.classList.toggle('sorted-asc', th.dataset.sort === key && dir === 1);
+        th.classList.toggle('sorted-desc', th.dataset.sort === key && dir === -1);
+      });
+      const sorted = [...tableRowsData].sort((a, b) => {
+        if (key === 'district') return a.district.localeCompare(b.district, 'ru') * dir;
+        const av = key === 'avg' ? (a.avg ?? -1) : (a[key]?.total ? pct(a[key].done, a[key].total) : -1);
+        const bv = key === 'avg' ? (b.avg ?? -1) : (b[key]?.total ? pct(b[key].done, b[key].total) : -1);
+        return (av - bv) * dir;
+      });
+      $('prefTable').innerHTML = sorted.map((r) => {
+        const avgHtml = r.avg == null ? '<span class="cell">—</span>' : `<span class="cell" style="background:${r.avg>=80?'#dcf3ea':r.avg>=40?'#fff2c2':'#fce7ec'};color:${r.avg>=80?'#0b5d44':r.avg>=40?'#6b4e00':'#8f1632'}">${r.avg}%</span>`;
+        return `<tr data-slug="${esc(r.slug || '')}"><td>${esc(r.district)}</td><td>${cell(r.entrances)}</td><td>${cell(r.playgrounds)}</td><td>${cell(r.sidewalks)}</td><td>${cell(r.tpu)}</td><td>${avgHtml}</td></tr>`;
+      }).join('');
+      document.querySelectorAll('#prefTable tr[data-slug]').forEach((tr) => {
+        if (!tr.dataset.slug) return;
+        tr.addEventListener('mouseenter', () => setActiveDistrict(tr.dataset.slug, true));
+        tr.addEventListener('mouseleave', () => setActiveDistrict(null));
+      });
+    }
+    document.querySelectorAll('#prefTableEl th[data-sort]').forEach((th) => {
+      th.addEventListener('click', () => {
+        const k = th.dataset.sort;
+        sortState = { key: k, dir: sortState.key === k ? -sortState.dir : (k === 'district' ? 1 : -1) };
+        renderPrefTable();
+      });
+    });
+
     async function loadDetails() {
       const token = store.get(TOKEN_KEY);
       const user = JSON.parse(store.get(USER_KEY) || 'null');
@@ -458,22 +1553,53 @@
       $('prefWho').textContent = pref ? 'Вход: ' + (user.login || user.email || 'префектура') : '';
       $('prefBody').hidden = !pref;
       $('prefNote').hidden = Boolean(pref);
-      if (!pref) return;
+      $('mapModeProgress').hidden = !pref;
+      if (!pref) {
+        districtProgress = new Map();
+        if (mapMode === 'progress') {
+          mapMode = 'yards';
+          mapModeTabs.querySelectorAll('button').forEach((b) => {
+            const active = b.dataset.mapMode === 'yards';
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          paintMap();
+        }
+        return;
+      }
       try {
         const response = await fetch(API + '/dashboard/details', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
         if (response.status === 401) { store.set(TOKEN_KEY, null); store.set(USER_KEY, null); $('prefNote').textContent = 'Вход истёк: сервер держит вход 8 часов. Войдите снова.'; return loadDetails(); }
         const data = await response.json();
         const by = data.byDistrict;
-        const names = [...new Set(['entrances', 'playgrounds', 'sidewalks', 'tpu'].flatMap((k) => by[k].map((r) => r.district)))];
-        const find = (k, d) => by[k].find((r) => r.district === d);
-        $('prefTable').innerHTML = names.map((d) => `<tr><td>${esc(d)}</td><td>${cell(find('entrances', d))}</td><td>${cell(find('playgrounds', d))}</td><td>${cell(find('sidewalks', d))}</td><td>${cell(find('tpu', d))}</td></tr>`).join('');
+        const names = [...new Set(['entrances', 'playgrounds', 'sidewalks', 'tpu'].flatMap((k) => (by[k] || []).map((r) => r.district)))];
+        const find = (k, d) => (by[k] || []).find((r) => r.district === d);
+        districtProgress = new Map();
+        tableRowsData = names.map((d) => {
+          const e = find('entrances', d), pg = find('playgrounds', d), sw = find('sidewalks', d), tp = find('tpu', d);
+          const vals = [e, pg, sw, tp].filter((x) => x && x.total > 0).map((x) => pct(x.done, x.total));
+          const avg = vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
+          const slug = NAME_TO_SLUG[normName(d)] || '';
+          if (slug) districtProgress.set(slug, { avg });
+          return { district: d, slug, entrances: e, playgrounds: pg, sidewalks: sw, tpu: tp, avg };
+        });
+        renderPrefTable();
+        paintMap();
+        const feedTone = (w) => /принят/.test(w) ? 'tone-done' : /доработ|удален|снят/.test(w) ? 'tone-rework' : /загружен|изменен|исправлен/.test(w) ? 'tone-update' : '';
         $('feed').innerHTML = data.activity.length
-          ? data.activity.map((a) => `<li><time datetime="${esc(a.at)}">${ago(a.at)}</time><b>${esc(a.who)}</b>: ${esc(a.what)}</li>`).join('')
+          ? data.activity.map((a) => `<li class="${feedTone(String(a.what || ''))}"><time datetime="${esc(a.at)}">${ago(a.at)}</time><b>${esc(a.who)}</b>: ${esc(a.what)}</li>`).join('')
           : '<li>За неделю действий не было.</li>';
       } catch (_) {
         $('feed').innerHTML = '<li class="dash-error">Подробная сводка временно недоступна.</li>';
       }
     }
+
+    $('dashRefresh').addEventListener('click', async () => {
+      const btn = $('dashRefresh');
+      btn.classList.add('spinning');
+      try { await Promise.allSettled([loadWork(), loadDetails(), loadWeather()]); }
+      finally { setTimeout(() => btn.classList.remove('spinning'), 350); }
+    });
     $('prefLoginToggle').addEventListener('click', () => { $('prefLogin').hidden = !$('prefLogin').hidden; if (!$('prefLogin').hidden) $('prefName').focus(); });
     $('prefLogout').addEventListener('click', () => { store.set(TOKEN_KEY, null); store.set(USER_KEY, null); loadDetails(); });
     $('prefLogin').addEventListener('submit', async (event) => {
@@ -494,7 +1620,6 @@
     });
 
     loadWeather(); loadWork(); loadNews(); loadDetails();
-    // Раз в минуту обновляем ход работ и ленту, пока вкладка открыта.
     setInterval(() => { if (!document.hidden) { loadWork(); loadDetails(); } }, 60000);
   })();
   </script>
