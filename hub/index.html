@@ -385,6 +385,7 @@
     /* Main Dashboard 2-col layout */
     .dash-main {
       display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, .92fr); gap: 14px;
+      align-items: start;
     }
     .dash-card {
       min-width: 0; padding: 20px;
@@ -401,6 +402,55 @@
       display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 10px;
       font-size: 12px; color: var(--muted);
     }
+    /* Active vs Completed Digitization Blocks */
+    .work-group-title {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin: 2px 0 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .05em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .work-group-title .pill-tag {
+      padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      background: #e9f2f1; color: var(--accent); text-transform: none; letter-spacing: 0;
+    }
+    .work-group-title .pill-tag.warn { background: var(--gold-soft); color: #7a5700; }
+    .active-static-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+      margin-bottom: 14px;
+    }
+    .active-mini {
+      display: flex; flex-direction: column; gap: 3px;
+      padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--line); background: #fff;
+      text-decoration: none; color: inherit;
+      transition: border-color .18s var(--ease), transform .18s var(--ease), box-shadow .18s var(--ease);
+    }
+    .active-mini:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+    .active-mini-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+    .active-mini b { font-size: 13.8px; font-weight: 800; }
+    .active-mini .scope-num { font-size: 13px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .active-mini span { font-size: 11.8px; color: var(--muted); line-height: 1.3; }
+    .done-chips {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+      margin-top: 8px;
+    }
+    .done-chip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 12px; border-radius: 11px;
+      background: #f2f8f5; border: 1px solid #d5ebe2;
+      text-decoration: none; color: inherit; font-size: 13px;
+      transition: border-color .18s var(--ease), background .18s var(--ease);
+    }
+    .done-chip:hover { border-color: var(--done); background: #e8f5ef; }
+    .done-chip .dc-lbl { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .done-chip .dc-sub { display: block; font-size: 11.2px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .done-chip .dc-pct {
+      flex: none; padding: 2px 8px; border-radius: 999px;
+      background: #d8f1e6; color: #0a5e44; font-weight: 800; font-size: 12px; font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 640px) {
+      .active-static-grid, .done-chips { grid-template-columns: 1fr; }
+    }
+
     .work-row {
       display: block; padding: 11px 12px; margin: 0 -12px;
       border-radius: 12px; color: inherit; text-decoration: none;
@@ -807,7 +857,7 @@
             <div class="hero-stat" style="--d:40ms"><b data-count="16">16</b><span>районов САО на отдельных картах</span></div>
             <div class="hero-stat" style="--d:100ms"><b data-count="2294">2 294</b><span>дворовые территории в атласе</span></div>
             <div class="hero-stat" style="--d:160ms"><b data-count="27029">27 029</b><span>урн в активном срезе МАФ</span></div>
-            <div class="hero-stat" style="--d:220ms"><b data-count="1815">1 815</b><span>подходов к метро ≤ 1 км (63,75 км)</span></div>
+            <div class="hero-stat" style="--d:220ms"><b data-count="1815">1 815</b><span>участков на подходах к метро</span></div>
           </div>
         </div>
         <nav class="tasks" aria-label="Основные задачи">
@@ -848,14 +898,14 @@
           </div>
 
           <div class="kpi-card">
-            <div class="kpi-label"><span>База АСУ ОДС</span><span>16 р-нов</span></div>
-            <div class="kpi-val" data-count="10035">10 035</div>
-            <div class="kpi-sub">подъездов · 30 716 тротуаров · 16 331 дорожка · 17 205 проездов</div>
+            <div class="kpi-label"><span>Направления</span><span id="kpiDirsBadge">10 очередей</span></div>
+            <div class="kpi-val" id="kpiDirsVal">6 активных</div>
+            <div class="kpi-sub" id="kpiDirsSub">Тротуары, ДТС, лестницы, парки, ДП/СП и МАФ · 4 базовых завершены (99–100%).</div>
           </div>
 
           <div class="kpi-card">
-            <div class="kpi-label"><span>Метро ≤ 1 км</span><span>24 ст.</span></div>
-            <div class="kpi-val">63,75 км</div>
+            <div class="kpi-label"><span>Подходы к метро</span><span>24 ст.</span></div>
+            <div class="kpi-val"><span data-count="1815">1 815</span></div>
             <div class="metro-mini-bar" role="img" aria-label="ДТС 297, парковые дорожки 216, тротуары ОДХ 1 302">
               <i style="width:16.4%;background:var(--dts)" title="ДТС: 297"></i>
               <i style="width:11.9%;background:var(--parks)" title="Парковые дорожки: 216"></i>
@@ -894,7 +944,7 @@
               <h3 id="sao-map-title">Карта 16 районов САО</h3>
               <div class="seg-tabs" role="tablist" aria-label="Режим раскраски карты" id="mapModeTabs">
                 <button type="button" role="tab" aria-selected="true" class="active" data-map-mode="yards">Дворы</button>
-                <button type="button" role="tab" aria-selected="false" data-map-mode="metro">Метро 1 км</button>
+                <button type="button" role="tab" aria-selected="false" data-map-mode="metro">Метро</button>
                 <button type="button" role="tab" aria-selected="false" data-map-mode="progress" id="mapModeProgress" hidden>Приёмка</button>
               </div>
             </div>
@@ -928,58 +978,79 @@
 
         <div class="highlights-box">
           <div class="highlights-head">
-            <h3>Актуальные данные и оцифровки</h3>
+            <h3>Все данные и оцифровки проекта</h3>
             <div class="seg-tabs" role="tablist" aria-label="Фильтр показателей" id="hlTabs">
               <button type="button" role="tab" aria-selected="true" class="active" data-hl="all">Все</button>
-              <button type="button" role="tab" aria-selected="false" data-hl="metro">Метро 1 км</button>
+              <button type="button" role="tab" aria-selected="false" data-hl="active">Активные</button>
+              <button type="button" role="tab" aria-selected="false" data-hl="metro">Подходы к метро</button>
               <button type="button" role="tab" aria-selected="false" data-hl="green">Цветники</button>
-              <button type="button" role="tab" aria-selected="false" data-hl="infra">Площадки и ТПУ</button>
-              <button type="button" role="tab" aria-selected="false" data-hl="odh">ОДХ</button>
+              <button type="button" role="tab" aria-selected="false" data-hl="odh">ОДХ и зима</button>
+              <button type="button" role="tab" aria-selected="false" data-hl="base">База АСУ ОДС</button>
             </div>
           </div>
           <div class="hl-grid" id="hlGrid">
+            <a class="hl-card" data-cat="active" href="../districts/review.html">
+              <span class="hl-tag">Активная</span>
+              <b>4 499 точек</b>
+              <p>Тротуары дворов: отдельные слоты, статусы проверки и возврат с комментарием.</p>
+            </a>
+            <a class="hl-card" data-cat="active" href="../districts/review.html#stairs">
+              <span class="hl-tag">Активная</span>
+              <b>758 лестниц</b>
+              <p>Актуальный каталог по 16 районам после снятия 47 отсутствующих точек (08.12.2026).</p>
+            </a>
+            <a class="hl-card" data-cat="active" href="../dp-sp-cabinet/">
+              <span class="hl-tag gold">Активная · МАФ</span>
+              <b>3 092 площадки</b>
+              <p>2 254 ДП и 838 СП: обзорные фото, учёт МАФ (урны, лавочки) и сводка с 3 листами.</p>
+            </a>
+            <a class="hl-card" data-cat="active" href="../districts/review.html">
+              <span class="hl-tag parks">Активная</span>
+              <b>Парки · 16 р-нов</b>
+              <p>Отдельная вкладка приёмки парковых территорий и буфер 200 м для расстановки точек.</p>
+            </a>
             <a class="hl-card" data-cat="metro" href="../districts/">
-              <span class="hl-tag dts">ДТС · 1 км</span>
+              <span class="hl-tag dts">Метро · ДТС</span>
               <b>297 дорожек</b>
-              <p>6,51 км у 23 станций в 14 районах (из 11 944 дорожек АСУ ОДС). Только префектуре.</p>
+              <p>Отобрано из 11 944 дорожек АСУ ОДС у 23 станций в 14 районах. Только префектуре.</p>
             </a>
             <a class="hl-card" data-cat="metro" href="../districts/">
-              <span class="hl-tag parks">Парки · 1 км</span>
+              <span class="hl-tag parks">Метро · Парки</span>
               <b>216 дорожек</b>
-              <p>8,97 км у 19 станций в 12 районах (из 5 067 парковых путей). Только префектуре.</p>
+              <p>Востребованные парковые дорожки (из 5 067) у 19 станций в 12 районах. Только префектуре.</p>
             </a>
             <a class="hl-card" data-cat="metro" href="../districts/">
-              <span class="hl-tag odh">ОДХ · 1 км</span>
+              <span class="hl-tag odh">Метро · ОДХ</span>
               <b>1 302 тротуара</b>
-              <p>48,27 км у 24 станций · 211 уникальных ОДХ (из 15 282 тротуаров). Только префектуре.</p>
+              <p>211 уникальных ОДХ у 24 станций (из 15 282 тротуаров). Только префектуре.</p>
             </a>
             <a class="hl-card" data-cat="green" href="../flowerbeds/">
               <span class="hl-tag parks">Цветники</span>
               <b>360 объектов</b>
-              <p>260 существующих, 60 АВД города · 2027, 23 ДКР и 17 ДЖКХ на общей карте САО.</p>
-            </a>
-            <a class="hl-card" data-cat="infra" href="../dp-sp-cabinet/">
-              <span class="hl-tag gold">ДП / СП и МАФ</span>
-              <b>3 092 площадки</b>
-              <p>2 254 детские и 838 спортивных; учёт МАФ (включая урны и лавочки) и загрузка с устройства.</p>
-            </a>
-            <a class="hl-card" data-cat="infra" href="../districts/review.html#stairs">
-              <span class="hl-tag">Лестницы</span>
-              <b>758 точек</b>
-              <p>Актуальный каталог по 16 районам после снятия 47 отсутствующих объектов (08.12.2026).</p>
-            </a>
-            <a class="hl-card" data-cat="infra" href="../object-maps/tpu-parking.html">
-              <span class="hl-tag">ТПУ и парковки</span>
-              <b>29 ТПУ · 633</b>
-              <p>633 парковки и 3 338 карманов из АСУ ОДХ со слотами фотосъёмки и приёмкой.</p>
+              <p>260 существующих, 60 АВД города · 2027, 23 ДКР и 17 ДЖКХ с панорамами.</p>
             </a>
             <a class="hl-card" data-cat="odh" href="../odh-map/">
               <span class="hl-tag odh">ОДХ и зима</span>
               <b>688 объектов</b>
               <p>Очереди 98 / 318 / 272 · 402 площадки СММ · 451 контейнер ПГМ · 20 медучреждений · 3 сухие свалки.</p>
             </a>
+            <a class="hl-card" data-cat="base" href="../object-maps/tpu-parking.html">
+              <span class="hl-tag">ТПУ и парковки</span>
+              <b>29 · 633 · 3 338</b>
+              <p>29 ТПУ, 633 парковки и 3 338 карманов из АСУ ОДХ со слотами фотосъёмки.</p>
+            </a>
+            <a class="hl-card" data-cat="base" href="../object-maps/">
+              <span class="hl-tag">Фотофиксация</span>
+              <b>13 081 объект</b>
+              <p>811 остановок, 2 235 точек ПП и 10 035 подъездов — выгрузка Excel и PDF.</p>
+            </a>
+            <a class="hl-card" data-cat="base" href="../">
+              <span class="hl-tag">База АСУ ОДС</span>
+              <b>2 294 двора</b>
+              <p>27 029 урн · 1 831 МНО · 30 716 тротуаров · 16 331 дорожка · 17 205 проездов · 15 505 парковок.</p>
+            </a>
           </div>
-          <p class="hl-note">Срез подходов к метро рассчитан 16.12.2026 по открытым данным OSM (от 13.12.2026) с подсветкой исходных полигонов АСУ ОДС. На районных картах работает резервная цепочка: Яндекс Карты → SAO Maps Light (CARTO) → локальные слои.</p>
+          <p class="hl-note">Подходы к метро рассчитаны 16.12.2026 по данным OpenStreetMap (от 13.12.2026) с подсветкой исходных полигонов АСУ ОДС в радиусе 1 000 м пешком. На районных картах работает резерв: Яндекс Карты → SAO Maps Light (CARTO) → локальные слои.</p>
         </div>
 
         <div class="dash-bottom">
@@ -1355,7 +1426,7 @@
       } else if (mapMode === 'metro') {
         $('scaleMin').textContent = '0';
         $('scaleMax').textContent = '328';
-        $('mapLegendText').textContent = 'Подходы к метро ≤ 1 км (ДТС + парки + ОДХ)';
+        $('mapLegendText').textContent = 'Число участков на подходах к метро (ДТС + парки + ОДХ)';
         scaleBar.style.background = 'linear-gradient(90deg, #e5eaec, #6ab2bc, #006a78)';
         for (const p of mapPaths) {
           const v = Number(p.dataset.metro);
@@ -1395,7 +1466,7 @@
       const top = Math.max(box.top - wrapRect.top + 8, 62);
       const prog = districtProgress.get(slug);
       const progLine = prog && prog.avg != null ? `<div>Принято: <b>${prog.avg}%</b></div>` : '';
-      mapTooltip.innerHTML = `<b>${esc(meta.name)}</b><div>Дворы: ${num(meta.yards)}</div><div class="tt-metro">Метро 1 км: ${num(meta.metro)} (${meta.dts}/${meta.parks}/${meta.odh})</div>${progLine}`;
+      mapTooltip.innerHTML = `<b>${esc(meta.name)}</b><div>Дворы: ${num(meta.yards)}</div><div class="tt-metro">Подходы к метро: ${num(meta.metro)} (${meta.dts}/${meta.parks}/${meta.odh})</div>${progLine}`;
       mapTooltip.style.left = left + 'px';
       mapTooltip.style.top = top + 'px';
       mapTooltip.classList.add('show');
@@ -1452,23 +1523,53 @@
       }
     }
 
-    /* ---------- Ход работ (открыто всем) ---------- */
+    /* ---------- Ход работ: активные очереди сверху, завершённые — компактно ---------- */
+    const ACTIVE_KEYS = new Set(['sidewalks', 'odh_sidewalks', 'dts', 'stairs', 'parks', 'dpsp_maf']);
+    const ACTIVE_STATIC_CARDS = [
+      { label: 'Тротуары дворов', scope: '4 499 точек', sub: 'Приёмка и доработка с комментарием', href: '../districts/review.html' },
+      { label: 'Тротуары ОДХ', scope: '1 302 у метро', sub: 'Отдельная вкладка приёмки ОДХ', href: '../districts/review.html' },
+      { label: 'ДТС (дорожки)', scope: '297 у метро', sub: 'Из 11 944 дворовых дорожек АСУ ОДС', href: '../districts/review.html' },
+      { label: 'Лестницы', scope: '758 точек', sub: 'Актуальный каталог (после снятия 47)', href: '../districts/review.html#stairs' },
+      { label: 'Парковые территории', scope: '216 у метро', sub: 'Востребованные парки и буфер 200 м', href: '../districts/review.html' },
+      { label: 'ДП/СП и МАФ', scope: '3 092 площадки', sub: 'МАФ, урны, лавочки и фото с устройства', href: '../dp-sp-review/' },
+    ];
     function workRow(row) {
       const done = pct(row.done, row.total);
       const bars = ['done', 'review', 'progress', 'rework'].map((k) => {
         const w = row.total ? (row[k] / row.total) * 100 : 0;
         return `<i data-w="${w.toFixed(2)}%" style="background:${COLORS[k]}"></i>`;
       }).join('');
+      const maf = row.extra?.mafItems != null ? ` · МАФ ${num(row.extra.mafItems)} (фото ${num(row.extra.mafPhotos)})` : '';
       const extra = [row.review && `на проверке ${num(row.review)}`, row.rework && `на доработке ${num(row.rework)}`, row.empty && `без фото ${num(row.empty)}`].filter(Boolean).join(' · ');
       return `<a class="work-row" href="${esc(row.href)}"><span class="work-line"><span class="work-name">${esc(row.label)}</span><span class="work-pct">${done}%</span></span>
         <span class="work-bar" role="img" aria-label="${esc(row.label)}: готово ${num(row.done)} из ${num(row.total)}">${bars}</span>
-        <span class="work-legend">готово ${num(row.done)} из ${num(row.total)}${extra ? ' · ' + extra : ''}</span></a>`;
+        <span class="work-legend">готово ${num(row.done)} из ${num(row.total)}${maf}${extra ? ' · ' + extra : ''}</span></a>`;
+    }
+    function doneChip(row) {
+      const done = pct(row.done, row.total);
+      const sub = `${num(row.done)} / ${num(row.total)}${row.rework ? ' · дораб. ' + num(row.rework) : ''}`;
+      return `<a class="done-chip" href="${esc(row.href)}"><span><span class="dc-lbl">${esc(row.label)}</span><span class="dc-sub">${sub}</span></span><span class="dc-pct">${done}%</span></a>`;
     }
     async function loadWork() {
       try {
         const data = await (await fetch(API + '/dashboard/summary', { cache: 'no-store' })).json();
         const rows = Array.isArray(data.digitizations) ? data.digitizations : [];
-        $('work').innerHTML = rows.map(workRow).join('');
+        const isActive = (r) => r.group === 'active' || ACTIVE_KEYS.has(r.key) || (r.group !== 'done' && pct(r.done, r.total) < 99);
+        const activeRows = rows.filter(isActive);
+        const doneRows = rows.filter((r) => !isActive(r));
+        let html = '';
+        if (activeRows.length) {
+          html += `<div class="work-group-title"><span>Активные оцифровки</span><span class="pill-tag">${activeRows.length} в работе</span></div>`;
+          html += activeRows.map(workRow).join('');
+        } else {
+          html += `<div class="work-group-title"><span>Активные оцифровки</span><span class="pill-tag warn">живой % ждёт обновления photo-api</span></div>`;
+          html += `<div class="active-static-grid">${ACTIVE_STATIC_CARDS.map((c) => `<a class="active-mini" href="${c.href}"><span class="active-mini-top"><b>${c.label}</b><span class="scope-num">${c.scope}</span></span><span>${c.sub}</span></a>`).join('')}</div>`;
+        }
+        if (doneRows.length) {
+          html += `<div class="work-group-title" style="margin-top:12px"><span>Завершённые этапы</span><span class="pill-tag">${doneRows.length} · архив</span></div>`;
+          html += `<div class="done-chips">${doneRows.map(doneChip).join('')}</div>`;
+        }
+        $('work').innerHTML = html;
         $('workUpdated').textContent = 'обновлено ' + new Date(data.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
         requestAnimationFrame(() => {
           document.querySelectorAll('#work .work-bar i[data-w]').forEach((i) => { i.style.width = i.dataset.w; });
@@ -1479,12 +1580,18 @@
         $('overallPct').textContent = overall + '%';
         $('kpiDoneTotal').textContent = num(doneAll);
         $('overallDonut').style.strokeDashoffset = String(DONUT_CIRC * (1 - overall / 100));
-        $('overallSub').textContent = `Принято ${num(doneAll)} из ${num(totalAll)} объектов по ${rows.length} направлениям фотослужбы.`;
+        $('overallSub').textContent = `Принято ${num(doneAll)} из ${num(totalAll)} объектов по ${rows.length} направлениям в API.`;
+        if (activeRows.length) {
+          $('kpiDirsBadge').textContent = `${rows.length} в API`;
+          $('kpiDirsVal').textContent = `${activeRows.length} активных`;
+          $('kpiDirsSub').textContent = `${doneRows.length} базовых этапов завершены (99–100%).`;
+        }
       } catch (_) {
-        $('work').innerHTML = '<p class="muted dash-error">Сводка временно недоступна.</p>';
+        $('work').innerHTML = `<div class="work-group-title"><span>Активные оцифровки</span><span class="pill-tag warn">API недоступен</span></div>`
+          + `<div class="active-static-grid">${ACTIVE_STATIC_CARDS.map((c) => `<a class="active-mini" href="${c.href}"><span class="active-mini-top"><b>${c.label}</b><span class="scope-num">${c.scope}</span></span><span>${c.sub}</span></a>`).join('')}</div>`;
         $('overallPct').textContent = '—';
         $('kpiDoneTotal').textContent = 'офлайн';
-        $('overallSub').textContent = 'Живой API фотослужбы недоступен; локальные показатели атласа актуальны.';
+        $('overallSub').textContent = 'Живой API фотослужбы недоступен; показаны актуальные объёмы из репозитория.';
       }
     }
 

@@ -1,9 +1,12 @@
 // Дашборд округа для каталога карт (хаба). Три ручки:
-//   GET /dashboard/summary — открытая сводка по оцифровкам САО (без районов и фото);
+//   GET /dashboard/summary — открытая сводка по активным и завершённым оцифровкам САО (без районов и фото);
 //   GET /dashboard/details — префектуре: разрез по районам и лента последних действий;
 //   GET /dashboard/news    — новости округа: лента сайта префектуры САО, иначе mos.ru.
 // Ответы кешируются в памяти: хаб открывают часто, а запросы к базе тяжёлые.
 import express from 'express';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { mediaRoot } from './storage.js';
 import { DISTRICTS } from './tpu-points/validation.js';
 import { PREFECTURE_ARCHIVE_CUTOFF } from './tpu-points/district-point-photos.js';
 import { createSlotRepository, objectsWithSlotCounts, slotSummary } from './tpu-points/object-slots.js';
@@ -41,6 +44,33 @@ const PLAYGROUND_STATES = `SELECT p.district, ${slotStateSql('playground_photo_s
   FROM playground_photo_points p JOIN playground_photo_slots s ON s.point_id = p.id WHERE p.retired_at IS NULL`;
 const SIDEWALK_STATES = `SELECT p.district, ${slotStateSql('sidewalk_photo_slot_photos')}
   FROM sidewalk_photo_points p WHERE p.retired_at IS NULL`;
+const PARK_STATES = `SELECT o.district, COALESCE(
+    (SELECT CASE f.status WHEN 'accepted' THEN 'done' ELSE 'review' END FROM park_digitization_photos f
+      WHERE f.frame_id = p.frame_id AND f.status IN ('pending', 'accepted') ORDER BY f.uploaded_at DESC, f.id DESC LIMIT 1),
+    (SELECT 'rework' FROM park_digitization_photos f WHERE f.frame_id = p.frame_id AND f.status = 'rejected' LIMIT 1),
+    'empty') AS state
+  FROM park_digitization_points p JOIN park_digitization_objects o ON o.id = p.park_id WHERE p.retired_at IS NULL`;
+const DPSP_MAF_STATES = `SELECT p.district,
+    CASE
+      WHEN c.point_id IS NOT NULL THEN 'done'
+      WHEN EXISTS (SELECT 1 FROM dpsp_maf_items m WHERE m.point_id = p.id AND m.retired_at IS NULL) THEN 'progress'
+      ELSE 'empty'
+    END AS state
+  FROM playground_photo_points p LEFT JOIN dpsp_site_checks c ON c.point_id = p.id WHERE p.retired_at IS NULL`;
+const DPSP_MAF_TOTALS = `SELECT
+    (SELECT count(*)::int FROM dpsp_maf_items m JOIN playground_photo_points p ON p.id = m.point_id WHERE m.retired_at IS NULL AND p.retired_at IS NULL) AS items,
+    (SELECT count(*)::int FROM dpsp_maf_photos ph JOIN dpsp_maf_items m ON m.id = ph.item_id JOIN playground_photo_points p ON p.id = m.point_id WHERE ph.status = 'active' AND m.retired_at IS NULL AND p.retired_at IS NULL) AS photos`;
+
+const CATALOG_PATHS = {
+  odh_sidewalks: new URL('../assets/sidewalk-test-points.json', import.meta.url),
+  dts: new URL('../assets/yard-path-points.json', import.meta.url),
+  stairs: new URL('../assets/stair-points.json', import.meta.url),
+};
+const PHOTO_TABLES = {
+  odh_sidewalks: { table: 'avd_sidewalk_test_photos', activeOnly: false },
+  dts: { table: 'yard_path_slot_photos', activeOnly: true },
+  stairs: { table: 'stair_slot_photos', activeOnly: true },
+};
 
 const TPU_STATE = { closed: 'done', review: 'review', progress: 'progress', rework: 'rework', empty: 'empty' };
 
@@ -93,6 +123,17 @@ const ACTIONS = {
   mkd_photo_uploaded: 'загружено фото первого этажа МКД',
   mkd_photo_deleted: 'удалено фото первого этажа МКД',
   district_direction_corrected: 'исправлено направление на карте района',
+  yard_path_photo_uploaded: 'загружено фото ДТС',
+  yard_path_photo_reviewed: 'проверено фото ДТС',
+  stair_photo_uploaded: 'загружено фото лестницы',
+  stair_photo_reviewed: 'проверено фото лестницы',
+  park_photo_uploaded: 'загружено фото парковой территории',
+  park_photo_reviewed: 'проверено фото парковой территории',
+  park_point_created: 'поставлена точка парковой территории',
+  dpsp_maf_created: 'добавлен МАФ на площадке ДП/СП',
+  dpsp_maf_updated: 'обновлён МАФ на площадке ДП/СП',
+  dpsp_maf_photo_uploaded: 'загружено фото МАФ',
+  dpsp_site_checked: 'отмечена проверка площадки ДП/СП',
 };
 
 /** Строка ленты «что сейчас делается»: кто, что и когда — без служебных полей журнала. */
@@ -169,7 +210,49 @@ function cached(ttlMs, load) {
 
 export function createDashboardApp({ pool, currentUser, fetchImpl = fetch, newsUrls = DEFAULT_NEWS_URLS, now = () => new Date() }) {
   const slots = createSlotRepository(pool, async () => { throw new Error('read only'); });
-  const states = async (sql) => (await pool.query(sql)).rows;
+  const states = async (sql) => {
+    try { return (await pool.query(sql)).rows; } catch { return null; }
+  };
+
+  async function catalogFrameStates(key) {
+    const cfg = PHOTO_TABLES[key];
+    let catalog;
+    try {
+      catalog = JSON.parse(await readFile(CATALOG_PATHS[key], 'utf8'));
+    } catch { return null; }
+    let points = Array.isArray(catalog?.points) ? catalog.points : [];
+    if (key === 'dts') {
+      try {
+        const edits = new Map(JSON.parse(await readFile(join(mediaRoot(), 'yard-paths', 'edits.json'), 'utf8')));
+        points = points.filter((p) => !edits.get(p.id)?.deleted);
+        for (const [id, edit] of edits) {
+          if (edit?.createdPoint && !edit.deleted && !points.some((p) => p.id === id)) points.push(edit.createdPoint);
+        }
+      } catch { /* правок может не быть */ }
+    }
+    const where = cfg.activeOnly ? 'WHERE archived_at IS NULL' : '';
+    let photoMap = new Map();
+    try {
+      const { rows } = await pool.query(
+        `SELECT DISTINCT ON (frame_id) frame_id, status FROM ${cfg.table} ${where} ORDER BY frame_id, (status <> 'rejected') DESC, uploaded_at DESC, id DESC`
+      );
+      photoMap = new Map(rows.map((r) => [r.frame_id, r.status]));
+    } catch { return null; }
+    const out = [];
+    for (const point of points) {
+      const slots = key === 'dts' && point.slots?.length > 1 ? [point.slots[0]] : (point.slots || []);
+      for (const slot of slots) {
+        const raw = photoMap.get(slot.id);
+        const state = raw === 'accepted' ? 'done' : raw === 'pending' ? 'review' : raw === 'rejected' ? 'rework' : 'empty';
+        out.push({ district: point.district, state });
+      }
+    }
+    return out;
+  }
+
+  async function dpspMafTotals() {
+    try { return (await pool.query(DPSP_MAF_TOTALS)).rows[0] || { items: 0, photos: 0 }; } catch { return null; }
+  }
 
   async function tpuRows() {
     const objects = objectsWithSlotCounts(await slots.listSlotCounts());
@@ -182,22 +265,58 @@ export function createDashboardApp({ pool, currentUser, fetchImpl = fetch, newsU
     return tally(objects.map(fixationState));
   }
 
+  const pushIf = (rows, meta, stateRows) => {
+    if (Array.isArray(stateRows) && stateRows.length) rows.push({ ...meta, ...tally(stateRows.map((r) => r.state)) });
+  };
+
   const summary = cached(60_000, async () => {
-    const [entrances, playgrounds, tpu, fixation] = await Promise.all([
-      states(ENTRANCE_STATES), states(PLAYGROUND_STATES), tpuRows(), photoFixation().catch(() => null),
+    const [
+      sidewalks, odhSidewalks, dts, stairs, parks, dpspMaf, mafTotals,
+      entrances, playgrounds, tpu, fixation,
+    ] = await Promise.all([
+      states(SIDEWALK_STATES),
+      catalogFrameStates('odh_sidewalks'),
+      catalogFrameStates('dts'),
+      catalogFrameStates('stairs'),
+      states(PARK_STATES),
+      states(DPSP_MAF_STATES),
+      dpspMafTotals(),
+      states(ENTRANCE_STATES),
+      states(PLAYGROUND_STATES),
+      tpuRows(),
+      photoFixation().catch(() => null),
     ]);
-    const rows = [
-      { key: 'entrances', label: 'Въездные группы', href: '../districts/', ...tally(entrances.map((r) => r.state)) },
-      { key: 'playgrounds', label: 'Площадки ДП/СП', href: '../districts/', ...tally(playgrounds.map((r) => r.state)) },
-      { key: 'tpu', label: 'ТПУ и парковки', href: '../object-maps/tpu-parking.html', ...tally(tpu.map((r) => r.state)) },
-    ];
-    if (fixation) rows.push({ key: 'fixation', label: 'Остановки, ПП, подъезды', href: '../object-maps/', ...fixation });
+    const rows = [];
+    // Активные и новые направления — сверху.
+    pushIf(rows, { key: 'sidewalks', group: 'active', label: 'Тротуары дворов', href: '../districts/review.html' }, sidewalks);
+    pushIf(rows, { key: 'odh_sidewalks', group: 'active', label: 'Тротуары ОДХ', href: '../districts/review.html' }, odhSidewalks);
+    pushIf(rows, { key: 'dts', group: 'active', label: 'ДТС (дворовые дорожки)', href: '../districts/review.html' }, dts);
+    pushIf(rows, { key: 'stairs', group: 'active', label: 'Лестницы', href: '../districts/review.html#stairs' }, stairs);
+    pushIf(rows, { key: 'parks', group: 'active', label: 'Парковые территории', href: '../districts/review.html' }, parks);
+    if (Array.isArray(dpspMaf) && dpspMaf.length) {
+      rows.push({
+        key: 'dpsp_maf', group: 'active', label: 'Оцифровка ДП/СП и МАФ', href: '../dp-sp-review/',
+        ...tally(dpspMaf.map((r) => r.state)),
+        ...(mafTotals ? { extra: { mafItems: mafTotals.items, mafPhotos: mafTotals.photos } } : {}),
+      });
+    }
+    // Базовые / ранее запущенные направления.
+    pushIf(rows, { key: 'entrances', group: 'done', label: 'Въездные группы', href: '../districts/' }, entrances);
+    pushIf(rows, { key: 'playgrounds', group: 'done', label: 'Площадки ДП/СП (база)', href: '../districts/' }, playgrounds);
+    pushIf(rows, { key: 'tpu', group: 'done', label: 'ТПУ и парковки', href: '../object-maps/tpu-parking.html' }, tpu);
+    if (fixation) rows.push({ key: 'fixation', group: 'done', label: 'Остановки, ПП, подъезды', href: '../object-maps/', ...fixation });
     return { updatedAt: now().toISOString(), digitizations: rows };
   });
 
   const details = cached(60_000, async () => {
-    const [entrances, playgrounds, sidewalks, tpu, activity] = await Promise.all([
+    const [
+      entrances, playgrounds, sidewalks, tpu,
+      odhSidewalks, dts, stairs, parks, dpspMaf,
+      activity,
+    ] = await Promise.all([
       states(ENTRANCE_STATES), states(PLAYGROUND_STATES), states(SIDEWALK_STATES), tpuRows(),
+      catalogFrameStates('odh_sidewalks'), catalogFrameStates('dts'), catalogFrameStates('stairs'),
+      states(PARK_STATES), states(DPSP_MAF_STATES),
       pool.query(`SELECT a.action, a.metadata, a.created_at, u.role, u.district, u.display_name
         FROM audit_log a LEFT JOIN users u ON u.id = a.actor_user_id
         WHERE a.created_at > now() - interval '7 days' ORDER BY a.created_at DESC LIMIT 25`).then((r) => r.rows),
@@ -205,8 +324,15 @@ export function createDashboardApp({ pool, currentUser, fetchImpl = fetch, newsU
     return {
       updatedAt: now().toISOString(),
       byDistrict: {
-        entrances: tallyByDistrict(entrances), playgrounds: tallyByDistrict(playgrounds),
-        sidewalks: tallyByDistrict(sidewalks), tpu: tallyByDistrict(tpu),
+        entrances: tallyByDistrict(entrances || []),
+        playgrounds: tallyByDistrict(playgrounds || []),
+        sidewalks: tallyByDistrict(sidewalks || []),
+        tpu: tallyByDistrict(tpu || []),
+        ...(odhSidewalks ? { odh_sidewalks: tallyByDistrict(odhSidewalks) } : {}),
+        ...(dts ? { dts: tallyByDistrict(dts) } : {}),
+        ...(stairs ? { stairs: tallyByDistrict(stairs) } : {}),
+        ...(parks ? { parks: tallyByDistrict(parks) } : {}),
+        ...(dpspMaf ? { dpsp_maf: tallyByDistrict(dpspMaf) } : {}),
       },
       activity: activity.map(activityItem),
     };
