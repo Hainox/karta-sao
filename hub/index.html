@@ -591,60 +591,118 @@
     .news-list a:hover { background: var(--accent-soft); border-color: #9ec8c5; color: var(--accent); transform: translateY(-2px); }
     .news-list time { display: block; color: var(--muted); font-size: 11.8px; font-weight: 600; margin-bottom: 3px; }
 
+    /* ---------- Оперативная панель префектуры ---------- */
     .pref {
-      padding: 18px 20px; border: 1.5px dashed #b9cace; border-radius: var(--radius-md);
-      background: linear-gradient(180deg, #fafdfd, #f3f8f8);
+      padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--radius-md);
+      background: linear-gradient(180deg, #fff, #f7fbfb);
+      box-shadow: var(--shadow-sm);
     }
-    .pref-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .pref-head h3 { flex: 1; margin: 0; font-size: 16.5px; font-weight: 800; min-width: 220px; }
+    .pref-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+    .pref-head-left { flex: 1; min-width: 240px; }
+    .pref-head h3 { margin: 0; font-size: 17.5px; font-weight: 800; letter-spacing: -.015em; }
+    .pref-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+    .pref-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .pref button, .pref-login button {
-      min-height: 40px; padding: 7px 16px; border: 1px solid var(--accent);
+      min-height: 38px; padding: 6px 14px; border: 1px solid var(--accent);
       border-radius: 10px; background: var(--accent); color: #fff;
-      font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
-      transition: background .16s var(--ease), transform .16s var(--ease);
+      font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+      transition: background .16s var(--ease), transform .16s var(--ease), border-color .16s var(--ease);
     }
     .pref button:hover, .pref-login button:hover { background: #096660; transform: translateY(-1px); }
     .pref button.ghost { background: #fff; color: var(--accent); }
     .pref button.ghost:hover { background: var(--accent-soft); }
+    .pref .seg-tabs button {
+      min-height: 30px; padding: 4px 11px; border: 0; border-radius: 8px;
+      background: transparent; color: var(--muted); font-size: 12.2px; font-weight: 700;
+      transform: none;
+    }
+    .pref .seg-tabs button:hover { background: rgba(255,255,255,.65); color: var(--ink); transform: none; }
+    .pref .seg-tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(15, 36, 51, .10); }
+    .pref-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 10px;
+    }
+    .pref-toolbar-meta { font-size: 12px; color: var(--muted); }
     .pref-login { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .pref-login input {
       flex: 1 1 170px; min-height: 40px; padding: 8px 12px;
       border: 1px solid #b8c5c8; border-radius: 10px; font: inherit; font-size: 14px; background: #fff;
     }
     .pref-login input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(11, 123, 116, .14); }
-    .pref-body { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; margin-top: 14px; align-items: start; }
-    .pref-table-wrap { overflow-x: auto; border-radius: 12px; background: #fff; border: 1px solid var(--line-soft); }
+    .pref-body { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; margin-top: 14px; align-items: stretch; }
+    .pref-table-col { display: flex; flex-direction: column; min-width: 0; }
+    .pref-table-wrap { overflow-x: auto; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
     .pref-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
     .pref-table th {
-      padding: 9px 10px; color: var(--muted); font-size: 11.8px; font-weight: 800;
-      text-align: right; background: #f4f8f8; text-transform: uppercase; letter-spacing: .03em;
+      padding: 10px 10px; color: var(--muted); font-size: 11.4px; font-weight: 800;
+      text-align: right; background: #f3f7f8; text-transform: uppercase; letter-spacing: .03em;
       cursor: pointer; user-select: none; white-space: nowrap;
     }
     .pref-table th:first-child, .pref-table td:first-child { text-align: left; }
-    .pref-table td { padding: 8px 10px; border-top: 1px solid var(--line-soft); text-align: right; white-space: nowrap; }
+    .pref-table td { padding: 8px 10px; border-top: 1px solid var(--line-soft); text-align: right; white-space: nowrap; vertical-align: middle; }
     .pref-table th[data-sort]::after { content: " ↕"; opacity: .45; font-size: 10.5px; }
     .pref-table th.sorted-asc::after { content: " ↑"; opacity: 1; color: var(--accent); }
     .pref-table th.sorted-desc::after { content: " ↓"; opacity: 1; color: var(--accent); }
     .pref-table td:first-child { font-weight: 700; color: var(--ink); }
     .pref-table tbody tr { transition: background .15s var(--ease); }
+    .pref-table tbody tr[data-slug] { cursor: pointer; }
     .pref-table tbody tr:hover, .pref-table tbody tr.is-active { background: var(--accent-soft); }
-    .pref-table .num-cell { color: var(--ink-2); font-weight: 600; }
-    .pref-table .cell { display: inline-block; min-width: 46px; padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 12.5px; }
-    .feed { display: grid; gap: 7px; margin: 0; padding: 12px; list-style: none; max-height: 390px; overflow: auto; background: #fff; border: 1px solid var(--line-soft); border-radius: 12px; }
-    .feed li {
-      position: relative; padding: 6px 8px 8px 20px; border-radius: 0;
-      background: transparent; border: 0; border-bottom: 1px solid var(--line-soft);
-      font-size: 13px; line-height: 1.4;
+    .pref-table .num-cell { display: inline-block; text-align: right; line-height: 1.2; }
+    .pref-table .num-main { display: block; font-weight: 800; font-size: 13.5px; color: var(--ink-2); }
+    .pref-table .num-main.low { color: #b41e41; }
+    .pref-table .num-main.mid { color: #8c5c00; }
+    .pref-table .num-main.high { color: #0b6b4f; }
+    .pref-table .num-main.work { color: #1d4ed8; }
+    .pref-table .num-sub { display: block; font-size: 10.8px; font-weight: 600; color: var(--muted); }
+    .pref-table .num-sub b.rew { color: #c81e46; }
+    .pref-table .num-sub b.rev { color: #2563eb; }
+    .pref-table .cell { display: inline-block; min-width: 48px; padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 12.5px; }
+    .pref-other-wrap {
+      margin-top: 8px; padding: 9px 12px; border-radius: 10px;
+      background: #f4f8f9; border: 1px solid var(--line-soft);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+      font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums;
     }
-    .feed li:last-child { border-bottom: 0; padding-bottom: 2px; }
+    .pref-other-wrap b { color: var(--ink); }
+    .pref-other-item { display: inline-flex; align-items: center; gap: 5px; }
+    .pref-other-item em { font-style: normal; font-weight: 800; color: var(--accent); }
+    .feed-col { display: flex; flex-direction: column; min-width: 0; }
+    .feed-panel {
+      display: flex; flex-direction: column; flex: 1; min-height: 260px; max-height: 680px;
+      background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    }
+    .feed-panel-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 10px 12px; background: #f3f7f8; border-bottom: 1px solid var(--line-soft);
+    }
+    .feed-panel-head b { font-size: 11.8px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .feed-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pref .feed-filters button {
+      min-height: 24px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--line); background: #fff; color: var(--muted);
+      font-size: 11.2px; font-weight: 700; transform: none;
+    }
+    .pref .feed-filters button:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: none; }
+    .pref .feed-filters button.active { background: #0f3b3e; border-color: #0f3b3e; color: #fff; }
+    .feed { display: grid; gap: 0; margin: 0; padding: 4px 12px; list-style: none; flex: 1; overflow: auto; align-content: start; }
+    .feed li {
+      position: relative; padding: 9px 4px 9px 18px; border-radius: 0;
+      background: transparent; border: 0; border-bottom: 1px solid var(--line-soft);
+      font-size: 12.8px; line-height: 1.4;
+    }
+    .feed li:last-child { border-bottom: 0; }
     .feed li::before {
-      content: ""; position: absolute; left: 5px; top: 12px;
+      content: ""; position: absolute; left: 2px; top: 15px;
       width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
     }
     .feed li.tone-done::before { background: var(--done); }
     .feed li.tone-rework::before { background: var(--rework); }
     .feed li.tone-update::before { background: var(--progress); }
-    .feed time { display: block; color: var(--muted); font-size: 11.5px; }
+    .feed .feed-count {
+      display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: 999px;
+      background: #e9f2f1; color: var(--ink-2); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
+    .feed time { display: block; color: var(--muted); font-size: 11.2px; }
     .feed b { font-weight: 800; }
 
     /* ---------- Catalog Cards & District Chips ---------- */
@@ -1061,34 +1119,53 @@
 
           <div class="pref" id="pref">
             <div class="pref-head">
-              <h3>Для префектуры: разрез по районам и лента дел</h3>
-              <span id="prefWho" class="muted" style="margin:0"></span>
-              <button type="button" id="prefLoginToggle">Войти</button>
-              <button type="button" class="ghost" id="prefLogout" hidden>Выйти</button>
+              <div class="pref-head-left">
+                <h3>Оперативная панель префектуры</h3>
+                <p class="pref-sub">Активные очереди и журнал действий по 16 районам САО</p>
+              </div>
+              <div class="pref-controls">
+                <span id="prefWho" class="muted" style="margin:0;font-size:13px"></span>
+                <button type="button" id="prefLoginToggle">Войти</button>
+                <button type="button" class="ghost" id="prefLogout" hidden>Выйти</button>
+              </div>
             </div>
             <form class="pref-login" id="prefLogin" hidden>
               <input id="prefName" placeholder="Логин префектуры" autocomplete="username" aria-label="Логин">
               <input id="prefPass" type="password" placeholder="Пароль" autocomplete="current-password" aria-label="Пароль">
               <button type="submit">Войти</button>
             </form>
-            <p class="muted" id="prefNote">Разрез по районам, режим «Приёмка» на карте САО и лента последних действий видны после входа учётной записью префектуры.</p>
+            <p class="muted" id="prefNote">Разрез по активным очередям, режим теплокарты «Приёмка» на карте САО и сгруппированный журнал действий видны после входа учётной записью префектуры.</p>
             <div class="pref-body" id="prefBody" hidden>
-              <div class="pref-table-wrap">
-                <table class="pref-table" id="prefTableEl">
-                  <thead>
-                    <tr>
-                      <th data-sort="district">Район</th>
-                      <th data-sort="entrances">Въездные</th>
-                      <th data-sort="playgrounds">ДП/СП</th>
-                      <th data-sort="sidewalks">Тротуары</th>
-                      <th data-sort="tpu">ТПУ</th>
-                      <th data-sort="avg">Итог</th>
-                    </tr>
-                  </thead>
-                  <tbody id="prefTable"></tbody>
-                </table>
+              <div class="pref-table-col">
+                <div class="pref-toolbar">
+                  <div class="seg-tabs" role="tablist" aria-label="Набор столбцов таблицы" id="prefTabTabs">
+                    <button type="button" role="tab" aria-selected="true" class="active" data-pref-tab="active">Активные очереди</button>
+                    <button type="button" role="tab" aria-selected="false" data-pref-tab="archive">Архив (99–100%)</button>
+                  </div>
+                  <span class="pref-toolbar-meta" id="prefHint">Сортировка: сначала отстающие · клик открывает карту района</span>
+                </div>
+                <div class="pref-table-wrap">
+                  <table class="pref-table" id="prefTableEl">
+                    <thead id="prefThead"></thead>
+                    <tbody id="prefTable"></tbody>
+                  </table>
+                </div>
+                <div class="pref-other-wrap" id="prefOther" hidden></div>
               </div>
-              <div><ul class="feed" id="feed"></ul></div>
+              <div class="feed-col">
+                <div class="feed-panel">
+                  <div class="feed-panel-head">
+                    <b id="feedTitle">Журнал действий</b>
+                    <div class="feed-filters" id="feedFilters" role="tablist" aria-label="Фильтр журнала">
+                      <button type="button" role="tab" aria-selected="true" class="active" data-feed="all">Все</button>
+                      <button type="button" role="tab" aria-selected="false" data-feed="upload">Загрузки</button>
+                      <button type="button" role="tab" aria-selected="false" data-feed="review">Проверки</button>
+                      <button type="button" role="tab" aria-selected="false" data-feed="rework">Доработка</button>
+                    </div>
+                  </div>
+                  <ul class="feed" id="feed"></ul>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1435,7 +1512,9 @@
       } else if (mapMode === 'progress') {
         $('scaleMin').textContent = '0%';
         $('scaleMax').textContent = '100%';
-        $('mapLegendText').textContent = 'Средний процент принятых по 4 направлениям';
+        $('mapLegendText').textContent = prefTab === 'active'
+          ? 'Средний % принятых по активным очередям'
+          : 'Средний % принятых по архивным очередям';
         scaleBar.style.background = 'linear-gradient(90deg, #f3cdd5, #f5da88, #28a17d)';
         for (const p of mapPaths) {
           const info = districtProgress.get(p.dataset.slug);
@@ -1607,12 +1686,52 @@
       }
     }
 
-    /* ---------- Для префектуры: районы, сортировка и лента дел ---------- */
-    const cell = (row) => {
-      if (!row || !row.total) return '<span class="num-cell">—</span>';
-      const value = pct(row.done, row.total);
-      return `<span class="num-cell" title="готово ${num(row.done)} из ${num(row.total)}${row.rework ? ', на доработке ' + num(row.rework) : ''}">${value}%</span>`;
+    let prefTab = 'active'; // 'active' | 'archive'
+    let feedFilter = 'all';
+    let rawByDistrict = {};
+    let rawActivity = [];
+    const DISTRICT_NAMES_CANON = new Set(Object.keys(NAME_TO_SLUG));
+    const PREF_SCHEMAS = {
+      active: [
+        { key: 'dts', label: 'ДТС', mode: 'done' },
+        { key: 'parks', label: 'Парки', mode: 'done' },
+        { key: 'dpsp_maf', label: 'ДП/СП и МАФ', mode: 'work' },
+        { key: 'sidewalks', label: 'Тротуары дворов', mode: 'done' },
+      ],
+      archive: [
+        { key: 'entrances', label: 'Въездные', mode: 'done' },
+        { key: 'playgrounds', label: 'ДП/СП база', mode: 'done' },
+        { key: 'odh_sidewalks', label: 'Тротуары ОДХ', mode: 'done' },
+        { key: 'stairs', label: 'Лестницы', mode: 'done' },
+        { key: 'tpu', label: 'ТПУ', mode: 'done' },
+      ],
     };
+    function availableCols(tab) {
+      return PREF_SCHEMAS[tab].filter((c) => Array.isArray(rawByDistrict[c.key]) && rawByDistrict[c.key].length > 0);
+    }
+    function metricVal(row, col) {
+      if (!row || !row.total) return null;
+      return col.mode === 'work' ? pct((row.done || 0) + (row.progress || 0), row.total) : pct(row.done || 0, row.total);
+    }
+    function cellHtml(row, col) {
+      if (!row || !row.total) return '<span class="num-cell"><span class="num-main">—</span></span>';
+      const val = metricVal(row, col);
+      const isWork = col.mode === 'work';
+      const cls = isWork ? 'work' : (val >= 85 ? 'high' : val >= 50 ? 'mid' : 'low');
+      const bits = [];
+      if (isWork) {
+        bits.push(`в работе ${num((row.done || 0) + (row.progress || 0))}`);
+      } else {
+        if (row.review) bits.push(`<b class="rev">пров. ${num(row.review)}</b>`);
+        if (row.rework) bits.push(`<b class="rew">дор. ${num(row.rework)}</b>`);
+        const left = Math.max(0, (row.total || 0) - (row.done || 0) - (row.review || 0) - (row.rework || 0));
+        if (!bits.length && left > 0) bits.push(`ост. ${num(left)}`);
+      }
+      const title = isWork
+        ? `В работе / проверено: ${num((row.done || 0) + (row.progress || 0))} из ${num(row.total)}`
+        : `Принято ${num(row.done)} из ${num(row.total)}${row.review ? ', на проверке ' + num(row.review) : ''}${row.rework ? ', на доработке ' + num(row.rework) : ''}`;
+      return `<span class="num-cell" title="${title}"><span class="num-main ${cls}">${val}%</span>${bits.length ? `<span class="num-sub">${bits.join(' · ')}</span>` : ''}</span>`;
+    }
     const ago = (at) => {
       const min = Math.round((Date.now() - new Date(at)) / 60000);
       if (min < 1) return 'только что';
@@ -1620,35 +1739,142 @@
       if (min < 24 * 60) return Math.round(min / 60) + ' ч назад';
       return new Date(at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
     };
+    function syncDistrictProgressFromTab() {
+      const cols = availableCols(prefTab);
+      const allCols = cols.length ? cols : availableCols('archive');
+      const map = new Map();
+      for (const r of tableRowsData) {
+        if (r.slug && r.avg != null) map.set(r.slug, { avg: r.avg });
+      }
+      districtProgress = map;
+      if (mapMode === 'progress') {
+        $('mapLegendText').textContent = prefTab === 'active'
+          ? 'Средний % принятых по активным очередям'
+          : 'Средний % принятых по архивным очередям';
+        paintMap();
+      }
+    }
+    function rebuildPrefRows() {
+      const cols = availableCols(prefTab);
+      const namesRaw = [...new Set(Object.values(rawByDistrict).flatMap((arr) => Array.isArray(arr) ? arr.map((r) => String(r.district || '').trim()) : []))].filter(Boolean);
+      const findRow = (k, d) => (rawByDistrict[k] || []).find((r) => String(r.district || '').trim() === d);
+      const districtRows = [];
+      const otherRows = [];
+      for (const name of namesRaw) {
+        const slug = NAME_TO_SLUG[normName(name)] || '';
+        const display = slug ? DISTRICT_META[slug].name : name;
+        const data = {};
+        const doneVals = [];
+        for (const c of cols) {
+          const row = findRow(c.key, name);
+          data[c.key] = row;
+          if (row && row.total > 0 && c.mode === 'done') doneVals.push(pct(row.done || 0, row.total));
+        }
+        const avg = doneVals.length ? Math.round(doneVals.reduce((s, v) => s + v, 0) / doneVals.length) : null;
+        const entry = { district: display, rawName: name, slug, avg, data };
+        if (slug || DISTRICT_NAMES_CANON.has(normName(name))) districtRows.push(entry);
+        else otherRows.push(entry);
+      }
+      tableRowsData = districtRows;
+      // Выносим вне-районные группы (например, «АвД САО») отдельной строкой под таблицей.
+      const otherWrap = $('prefOther');
+      if (otherRows.length) {
+        otherWrap.hidden = false;
+        otherWrap.innerHTML = otherRows.map((o) => {
+          const parts = cols.filter((c) => o.data[c.key]?.total).map((c) => `<span class="pref-other-item">${esc(c.label)}: <em>${metricVal(o.data[c.key], c)}%</em></span>`);
+          return `<b>${esc(o.district)}</b> ${parts.length ? parts.join(' · ') : '<span class="muted">нет объектов в выбранной вкладке</span>'}`;
+        }).join(' &nbsp;|&nbsp; ');
+      } else {
+        otherWrap.hidden = true;
+        otherWrap.innerHTML = '';
+      }
+      renderPrefTable();
+      syncDistrictProgressFromTab();
+    }
     function renderPrefTable() {
+      const cols = availableCols(prefTab);
       const key = sortState.key;
       const dir = sortState.dir;
-      document.querySelectorAll('#prefTableEl th[data-sort]').forEach((th) => {
+      const thead = `<tr><th data-sort="district">Район</th>${cols.map((c) => `<th data-sort="${c.key}">${esc(c.label)}</th>`).join('')}<th data-sort="avg">Итог</th></tr>`;
+      $('prefThead').innerHTML = thead;
+      $('prefThead').querySelectorAll('th[data-sort]').forEach((th) => {
         th.classList.toggle('sorted-asc', th.dataset.sort === key && dir === 1);
         th.classList.toggle('sorted-desc', th.dataset.sort === key && dir === -1);
+        th.addEventListener('click', () => {
+          const k = th.dataset.sort;
+          sortState = { key: k, dir: sortState.key === k ? -sortState.dir : (k === 'district' ? 1 : (k === 'avg' ? 1 : -1)) };
+          renderPrefTable();
+        });
       });
       const sorted = [...tableRowsData].sort((a, b) => {
         if (key === 'district') return a.district.localeCompare(b.district, 'ru') * dir;
-        const av = key === 'avg' ? (a.avg ?? -1) : (a[key]?.total ? pct(a[key].done, a[key].total) : -1);
-        const bv = key === 'avg' ? (b.avg ?? -1) : (b[key]?.total ? pct(b[key].done, b[key].total) : -1);
+        if (key === 'avg') return ((a.avg ?? 999) - (b.avg ?? 999)) * dir;
+        const col = cols.find((c) => c.key === key);
+        const av = col ? (metricVal(a.data[key], col) ?? 999) : 999;
+        const bv = col ? (metricVal(b.data[key], col) ?? 999) : 999;
         return (av - bv) * dir;
       });
       $('prefTable').innerHTML = sorted.map((r) => {
-        const avgHtml = r.avg == null ? '<span class="cell">—</span>' : `<span class="cell" style="background:${r.avg>=80?'#dcf3ea':r.avg>=40?'#fff2c2':'#fce7ec'};color:${r.avg>=80?'#0b5d44':r.avg>=40?'#6b4e00':'#8f1632'}">${r.avg}%</span>`;
-        return `<tr data-slug="${esc(r.slug || '')}"><td>${esc(r.district)}</td><td>${cell(r.entrances)}</td><td>${cell(r.playgrounds)}</td><td>${cell(r.sidewalks)}</td><td>${cell(r.tpu)}</td><td>${avgHtml}</td></tr>`;
+        const avgHtml = r.avg == null ? '<span class="cell">—</span>' : `<span class="cell" style="background:${r.avg>=85?'#dcf3ea':r.avg>=50?'#fff2c2':'#fce7ec'};color:${r.avg>=85?'#0b5d44':r.avg>=50?'#6b4e00':'#8f1632'}">${r.avg}%</span>`;
+        return `<tr data-slug="${esc(r.slug || '')}"><td>${esc(r.district)}</td>${cols.map((c) => `<td>${cellHtml(r.data[c.key], c)}</td>`).join('')}<td>${avgHtml}</td></tr>`;
       }).join('');
       document.querySelectorAll('#prefTable tr[data-slug]').forEach((tr) => {
         if (!tr.dataset.slug) return;
         tr.addEventListener('mouseenter', () => setActiveDistrict(tr.dataset.slug, true));
         tr.addEventListener('mouseleave', () => setActiveDistrict(null));
+        tr.addEventListener('click', () => { window.location.href = `../districts/${tr.dataset.slug}.html`; });
       });
+      $('prefHint').textContent = prefTab === 'active'
+        ? 'Итог: средний % принятых по очередям со сдачей · клик открывает район'
+        : 'Завершённые базовые этапы · клик открывает карту района';
     }
-    document.querySelectorAll('#prefTableEl th[data-sort]').forEach((th) => {
-      th.addEventListener('click', () => {
-        const k = th.dataset.sort;
-        sortState = { key: k, dir: sortState.key === k ? -sortState.dir : (k === 'district' ? 1 : -1) };
-        renderPrefTable();
+    function feedCategory(what) {
+      const w = String(what || '');
+      if (/доработ|удален|снят/.test(w)) return 'rework';
+      if (/проверен|принят/.test(w)) return 'review';
+      if (/загружен|изменен|исправлен|добавлен|обновлён|поставлена|отмечена/.test(w)) return 'upload';
+      return 'other';
+    }
+    function renderFeed() {
+      const filtered = feedFilter === 'all' ? rawActivity : rawActivity.filter((a) => feedCategory(a.what) === feedFilter);
+      // Схлопываем подряд идущие однотипные события в одну строку с бейджем ×N.
+      const grouped = [];
+      for (const item of filtered) {
+        const prev = grouped[grouped.length - 1];
+        if (prev && prev.who === item.who && prev.what === item.what) {
+          prev.count += 1;
+        } else {
+          grouped.push({ ...item, count: 1 });
+        }
+      }
+      const feedTone = (w) => /принят/.test(w) ? 'tone-done' : /доработ|удален|снят/.test(w) ? 'tone-rework' : /загружен|изменен|исправлен|добавлен|обновлён|поставлена/.test(w) ? 'tone-update' : '';
+      $('feedTitle').textContent = `Журнал действий (${filtered.length})`;
+      $('feed').innerHTML = grouped.length
+        ? grouped.map((a) => `<li class="${feedTone(String(a.what || ''))}"><time datetime="${esc(a.at)}">${ago(a.at)}</time><b>${esc(a.who)}</b>: ${esc(a.what)}${a.count > 1 ? `<span class="feed-count">×${a.count}</span>` : ''}</li>`).join('')
+        : '<li class="muted" style="padding-left:4px">Подходящих действий за неделю нет.</li>';
+    }
+    document.getElementById('prefTabTabs').addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-pref-tab]');
+      if (!btn) return;
+      prefTab = btn.dataset.prefTab;
+      sortState = prefTab === 'active' ? { key: 'avg', dir: 1 } : { key: 'district', dir: 1 };
+      document.querySelectorAll('#prefTabTabs button').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
       });
+      rebuildPrefRows();
+    });
+    document.getElementById('feedFilters').addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-feed]');
+      if (!btn) return;
+      feedFilter = btn.dataset.feed;
+      document.querySelectorAll('#feedFilters button').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      renderFeed();
     });
 
     async function loadDetails() {
@@ -1663,6 +1889,8 @@
       $('mapModeProgress').hidden = !pref;
       if (!pref) {
         districtProgress = new Map();
+        rawByDistrict = {};
+        rawActivity = [];
         if (mapMode === 'progress') {
           mapMode = 'yards';
           mapModeTabs.querySelectorAll('button').forEach((b) => {
@@ -1678,26 +1906,16 @@
         const response = await fetch(API + '/dashboard/details', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
         if (response.status === 401) { store.set(TOKEN_KEY, null); store.set(USER_KEY, null); $('prefNote').textContent = 'Вход истёк: сервер держит вход 8 часов. Войдите снова.'; return loadDetails(); }
         const data = await response.json();
-        const by = data.byDistrict;
-        const names = [...new Set(['entrances', 'playgrounds', 'sidewalks', 'tpu'].flatMap((k) => (by[k] || []).map((r) => r.district)))];
-        const find = (k, d) => (by[k] || []).find((r) => r.district === d);
-        districtProgress = new Map();
-        tableRowsData = names.map((d) => {
-          const e = find('entrances', d), pg = find('playgrounds', d), sw = find('sidewalks', d), tp = find('tpu', d);
-          const vals = [e, pg, sw, tp].filter((x) => x && x.total > 0).map((x) => pct(x.done, x.total));
-          const avg = vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
-          const slug = NAME_TO_SLUG[normName(d)] || '';
-          if (slug) districtProgress.set(slug, { avg });
-          return { district: d, slug, entrances: e, playgrounds: pg, sidewalks: sw, tpu: tp, avg };
-        });
-        renderPrefTable();
-        paintMap();
-        const feedTone = (w) => /принят/.test(w) ? 'tone-done' : /доработ|удален|снят/.test(w) ? 'tone-rework' : /загружен|изменен|исправлен/.test(w) ? 'tone-update' : '';
-        $('feed').innerHTML = data.activity.length
-          ? data.activity.map((a) => `<li class="${feedTone(String(a.what || ''))}"><time datetime="${esc(a.at)}">${ago(a.at)}</time><b>${esc(a.who)}</b>: ${esc(a.what)}</li>`).join('')
-          : '<li>За неделю действий не было.</li>';
+        rawByDistrict = data.byDistrict || {};
+        rawActivity = Array.isArray(data.activity) ? data.activity : [];
+        if (!availableCols('active').length && availableCols('archive').length) {
+          prefTab = 'archive';
+        }
+        if (sortState.key === 'district' && prefTab === 'active') sortState = { key: 'avg', dir: 1 };
+        rebuildPrefRows();
+        renderFeed();
       } catch (_) {
-        $('feed').innerHTML = '<li class="dash-error">Подробная сводка временно недоступна.</li>';
+        $('feed').innerHTML = '<li class="dash-error" style="padding-left:4px">Подробная сводка временно недоступна.</li>';
       }
     }
 
