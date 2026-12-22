@@ -192,3 +192,18 @@ def test_hub_dashboard_shows_public_summary_and_prefecture_details():
                      "/dashboard/summary", "/dashboard/news", "/dashboard/details", "api.open-meteo.com"):
         assert fragment in markup, fragment
     assert "[hidden] { display:none !important; }" in markup
+
+
+def test_plitka_entry_always_targets_api_route_outside_journal_sw():
+    """Вход на карту плитки из атласа должен вести только на /api/plitka/ вне Service Worker журнала."""
+    hub_markup = page("hub/index.html")
+    assert 'href="../plitka/"' in hub_markup
+
+    entry_markup = page("plitka/index.html")
+    assert 'href="https://obhod-sao.ru/api/plitka/"' in entry_markup
+    assert "const entry = 'https://obhod-sao.ru/api/plitka/';" in entry_markup
+    assert "location.replace(target)" in entry_markup
+    assert 'href="../hub/#object-photo-maps"' in entry_markup
+    # Старый путь /plitka/ перехватывается Service Worker «Журнала обхода площадок» (denylist: /api/, /uploads/).
+    assert "https://obhod-sao.ru/plitka" not in entry_markup
+    assert "leaflet.css?v=field2" not in entry_markup
