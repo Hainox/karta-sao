@@ -197,7 +197,8 @@ def test_hub_dashboard_shows_public_summary_and_prefecture_details():
 def test_plitka_entry_always_targets_api_route_outside_journal_sw():
     """Вход на карту плитки и её кабинет приёмки из атласа должны вести на /api/plitka/ вне SW журнала."""
     hub_markup = page("hub/index.html")
-    assert 'href="../plitka/"' in hub_markup
+    assert 'href="https://obhod-sao.ru/api/plitka/"' in hub_markup
+    assert 'href="../plitka/"' not in hub_markup
     assert 'href="https://obhod-sao.ru/api/plitka/review/"' in hub_markup
     assert "Приёмка плитки ОДХ" in hub_markup
 

@@ -20,6 +20,7 @@
     <small>Городской атлас САО · Фотофиксация</small>
     <h1>Тротуары ОДХ · Плитка</h1>
     <p id="status" role="status">Открываем карту тротуаров с плиточным покрытием…</p>
+    <p id="slowHint" hidden style="color:#6c4c00;background:#fff7e0;border-left:3px solid #e0b84c;padding:.65rem .8rem;border-radius:6px;font-size:.92rem">Сервер <code>obhod-sao.ru</code> отвечает долго. Нажмите кнопку ниже, переключите LTE / Wi-Fi или отключите VPN (или Частный узел iOS).</p>
     <p><a id="direct" class="cta" href="https://obhod-sao.ru/api/plitka/">Открыть карту →</a></p>
     <noscript><p>Автоматический переход отключён. Нажмите кнопку «Открыть карту» выше.</p></noscript>
     <p><a href="../hub/#object-photo-maps">← Вернуться в атлас</a></p>
@@ -32,6 +33,9 @@
     const entry = 'https://obhod-sao.ru/api/plitka/';
     const target = entry + query;
     document.getElementById('direct').href = target;
+    setTimeout(() => {
+      document.getElementById('slowHint').hidden = false;
+    }, 5000);
     location.replace(target);
   </script>
 </body>
