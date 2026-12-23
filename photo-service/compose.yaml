@@ -43,6 +43,9 @@ services:
       PHOTO_SERVICE_DAILY_DIGEST_AT: ${PHOTO_SERVICE_DAILY_DIGEST_AT:-19:00}
       # Кого упомянуть в подписи сводки, чтобы выгрузку точно увидели.
       NOTIFY_MENTION: ${NOTIFY_MENTION:-@TomGruz200}
+      # Внутренний мост синхронизации слоя «Оцифровка Тротуаров ОДХ (Плитка)» с контейнером sao-plitka.
+      PLITKA_SERVICE_URL: ${PLITKA_SERVICE_URL:-http://sao-plitka:8796}
+      PLITKA_BRIDGE_TOKEN: ${PLITKA_BRIDGE_TOKEN:-}
     depends_on:
       database:
         condition: service_healthy

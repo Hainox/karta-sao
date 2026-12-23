@@ -37,6 +37,8 @@
     .modes{display:flex;flex-wrap:wrap;gap:4px;max-width:100%;margin-bottom:14px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
     .mode{padding:8px 16px;border:0;border-radius:9px;background:transparent;font-weight:800;color:var(--muted)}
     .mode.active{background:var(--green);color:#fff}
+    .mode-ext{display:inline-flex;align-items:center;padding:8px 14px;border-radius:9px;background:#fdf0e8;color:#8a300e;font-weight:800;text-decoration:none}
+    .mode-ext:hover{background:#f8dfd0}
     .tab{padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font-weight:700;color:var(--muted)}
     .tab.active{background:var(--ink);border-color:var(--ink);color:#fff}
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
@@ -175,6 +177,7 @@
         <button class="mode" type="button" role="tab" data-mode="yard-paths">ДТС</button>
         <button class="mode" type="button" role="tab" data-mode="stairs">Лестницы</button>
         <button class="mode" type="button" role="tab" data-mode="parks">Парковые территории</button>
+        <a class="mode-ext" href="https://obhod-sao.ru/api/plitka/review/" target="_blank" rel="noopener">Тротуары ОДХ (Плитка) ↗</a>
       </div>
       <section id="parkWorkspace" class="park-workspace" aria-labelledby="parkHeading" hidden>
         <header class="park-heading">

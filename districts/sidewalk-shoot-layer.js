@@ -15,6 +15,9 @@ window.initSidewalkShootLayer = function ({ map, slug, district, apiRequest, esc
     container, map, card, district, apiRequest, centerSelection, popover, getUser, arrowSvg, preparePointPhoto,
     bearing, featureStyle, exitOtherEditing,
   });
+  const plitkaLayer = window.initPlitkaDigitizationLayer?.({
+    container, map, card, district, apiRequest, centerSelection, popover, getUser, arrowSvg, featureStyle, editor,
+  });
   const STEP = 15;
   let points = [];
   let editable = false;
@@ -354,6 +357,7 @@ window.initSidewalkShootLayer = function ({ map, slug, district, apiRequest, esc
     setVisible(on) {
       testLayer.setVisible(on);
       yardPathLayer.setVisible(on);
+      plitkaLayer?.setVisible(on);
       visible = Boolean(on);
       if (!visible) {
         container.hidden = true;

@@ -8,6 +8,7 @@ import { createYardPathLayerRouter } from './yard-path-layer.js';
 import { createStairLayerRouter } from './stair-layer.js';
 import { createSidewalkTestLayerRouter } from './sidewalk-test-layer.js';
 import { createSidewalkPointsRouter } from './sidewalk-points.js';
+import { createPlitkaBridgeRouter } from './plitka-bridge.js';
 import { createObjectPositionsRouter } from './object-positions.js';
 import { createObjectPhotoPointRepository, createObjectPhotoPointsRouter } from './object-photo-points.js';
 
@@ -38,6 +39,7 @@ export function createPhotoServicePointsAdapter({ pool, currentUser, boundary })
   app.use('/object-photo-points/stairs', createStairLayerRouter({ authenticate, pool }));
   app.use('/object-photo-points/sidewalk-test', createSidewalkTestLayerRouter({ authenticate, boundary, pool }));
   app.use('/object-photo-points/sidewalks', createSidewalkPointsRouter({ pool, authenticate, boundary }));
+  app.use('/object-photo-points/plitka', createPlitkaBridgeRouter({ authenticate }));
   app.use('/object-photo-points/object-positions', createObjectPositionsRouter({ pool, authenticate, boundary }));
   app.use('/object-photo-points', createObjectPhotoPointsRouter({ repository, authenticate, boundary }));
   app.use((error, _req, res, _next) => {

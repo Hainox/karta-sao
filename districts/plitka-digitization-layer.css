@@ -1,0 +1,272 @@
+/* Слой «Оцифровка Тротуаров ОДХ (Плитка)» на всех 16 районных картах САО. */
+#plitkaDigitizationLayer .plitka-list-controls {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+#plitkaDigitizationLayer .plitka-filter-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+#plitkaDigitizationLayer .plitka-filter-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#plitkaDigitizationLayer .plitka-refresh-btn {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+#plitkaDigitizationLayer .plitka-list-controls input,
+#plitkaDigitizationLayer .plitka-list-controls select {
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid #aebbb9;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+#plitkaDigitizationLayer .shoot-item {
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  flex-wrap: wrap;
+}
+#plitkaDigitizationLayer .plitka-item-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1 0 100%;
+}
+#plitkaDigitizationLayer .plitka-mini-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: #f5ebe0;
+  color: #8a3b1f;
+}
+#plitkaDigitizationLayer .plitka-mini-tag.issue {
+  background: #fdecef;
+  color: #9e132b;
+}
+
+.plitka-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 6px 0;
+}
+.plitka-choice button {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1.5px solid #a9b8bc;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.plitka-choice button.on {
+  border-color: #0c7a5a;
+  background: #e2f4ec;
+  color: #095b43;
+}
+.plitka-choice button.is-missing.on {
+  border-color: #a83d13;
+  background: #fdf0e8;
+  color: #8a300e;
+}
+.plitka-choice button:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.plitka-thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+.plitka-thumb-grid[hidden] {
+  display: none;
+}
+.plitka-thumb {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #eef3f3;
+}
+.plitka-thumb.is-failed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.plitka-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+}
+.plitka-thumb-rm {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(16, 38, 54, .82);
+  color: #fff;
+  font: 700 14px/22px sans-serif;
+  cursor: pointer;
+}
+
+.plitka-upload-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.plitka-file-btn {
+  flex: 1 1 110px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid #9fb3b6;
+  border-radius: 9px;
+  background: #f6faf9;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.plitka-file-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.plitka-file-btn input {
+  display: none;
+}
+.plitka-file-btn.disabled {
+  opacity: .55;
+  pointer-events: none;
+}
+
+.plitka-issue-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #e3c8b8;
+  border-radius: 10px;
+  background: #fffaf6;
+}
+.plitka-issue-form[hidden] {
+  display: none;
+}
+.plitka-issue-form label.field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4a3529;
+}
+.plitka-issue-form select {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid #c9b5a6;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.plitka-saved-chip {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #e2f4ec;
+  color: #095b43;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.plitka-issue-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.plitka-issue-card {
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fafcfb;
+  display: grid;
+  gap: 5px;
+}
+.plitka-issue-card strong {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.plitka-review-box {
+  display: grid;
+  gap: 7px;
+  margin-top: 6px;
+}
+.plitka-review-box textarea {
+  width: 100%;
+  min-height: 54px;
+  padding: 6px 8px;
+  border: 1px solid #aebbb9;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  resize: vertical;
+}
+.plitka-review-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.plitka-review-link:hover {
+  text-decoration: underline;
+}
+.plitka-meta-pill {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef1f3;
+  color: #4f626a;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
