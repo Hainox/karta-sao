@@ -1,0 +1,62 @@
+/* Вкладка приёмки «Тротуары ОДХ (Плитка)» в кабинете приёмки районных карт (только канал district_map). */
+.pr-wrap { display: grid; gap: 14px; }
+.pr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.pr-head h2 { margin: 0; font-size: 18px; }
+.pr-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.pr-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pr-subtabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; width: fit-content; max-width: 100%; }
+.pr-subtab { border: 0; background: transparent; padding: 8px 14px; border-radius: 8px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.pr-subtab.active { background: var(--green-soft); color: var(--green); }
+.pr-badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #e8ecea; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pr-badge.warn { background: var(--red-soft); color: #8c1027; }
+.pr-counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.pr-count { padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.pr-count strong { display: block; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pr-count span { font-size: 12px; color: var(--muted); }
+.pr-count.pending strong { color: var(--blue); }
+.pr-count.rework strong { color: var(--red); }
+.pr-count.accepted strong { color: var(--green); }
+.pr-count.issues strong { color: #a83d13; }
+.pr-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.pr-toolbar label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.pr-toolbar select, .pr-toolbar input { padding: 8px 10px; border: 1px solid #cbd9ce; border-radius: 8px; background: #fff; min-width: 180px; }
+.pr-toolbar label.grow { flex: 1 1 220px; }
+.pr-toolbar label.grow input { width: 100%; }
+.pr-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pr-list { display: grid; gap: 8px; }
+.pr-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); }
+.pr-row:hover { border-color: var(--green); box-shadow: 0 4px 14px #163b3014; }
+.pr-row strong { display: block; font-size: 14px; }
+.pr-row .open { color: var(--green); font-weight: 700; white-space: nowrap; }
+.pr-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
+.pr-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #fff; }
+.pr-pill.pending { background: var(--blue); }
+.pr-pill.rework { background: var(--red); }
+.pr-pill.accepted { background: var(--green); }
+.pr-pill.missing { background: #a83d13; }
+.pr-pill.issue { background: #8c1027; }
+.pr-pill.empty { background: #687873; }
+.pr-pill.src { background: #e7f3ed; color: #183c35; }
+.pr-detail { display: grid; gap: 12px; }
+.pr-detail-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.pr-detail-head h3 { margin: 6px 0 2px; font-size: 18px; }
+.pr-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 10px; }
+.pr-card h4 { margin: 0; font-size: 15px; }
+.pr-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.pr-photo { aspect-ratio: 4/3; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #eef2ee; display: grid; place-items: center; padding: 0; color: var(--muted); font-size: 12px; }
+.pr-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pr-review-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pr-reject-box { display: grid; gap: 8px; background: #fdf6f7; border: 1px solid #e7bcc5; border-radius: 10px; padding: 10px; }
+.pr-reject-box select, .pr-reject-box textarea { width: 100%; padding: 8px; border: 1px solid #e3a9b5; border-radius: 8px; background: #fff; }
+.pr-table-wrap { overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.pr-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pr-table th, .pr-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+.pr-table th { background: #123a32; color: #fff; font-size: 12px; }
+.pr-table td:first-child, .pr-table th:first-child { text-align: left; }
+.pr-table tr.total { background: #e7f3ed; font-weight: 800; }
+.pr-empty { padding: 28px; text-align: center; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+@media (max-width: 800px) {
+  .pr-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pr-toolbar select, .pr-toolbar input { min-width: 0; width: 100%; }
+  .pr-toolbar label { flex: 1 1 100%; }
+}

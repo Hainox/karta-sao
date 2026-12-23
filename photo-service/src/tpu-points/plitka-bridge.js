@@ -158,6 +158,10 @@ export function createPlitkaBridgeRouter({
     });
   }
 
+  router.get('/review/queue', prefectureOnly, async (req, res) => {
+    await forward(req, res, { path: '/review/queue' });
+  });
+
   router.get('/points', async (req, res) => {
     const requested = typeof req.query.district === 'string' ? req.query.district.trim() : '';
     let targetDistrict = '';

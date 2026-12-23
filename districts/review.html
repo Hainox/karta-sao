@@ -150,6 +150,7 @@
     @media(max-width:800px){.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs{margin-left:0}.toolbar select{min-width:0;width:100%}.toolbar label{flex:1 1 100%}}
   </style>
 <link rel="stylesheet" href="../object-maps/review-hotkeys.css?v=20261204">
+<link rel="stylesheet" href="plitka-review-tab.css?v=20261223">
 </head>
 <body>
   <header class="topbar">
@@ -177,7 +178,7 @@
         <button class="mode" type="button" role="tab" data-mode="yard-paths">ДТС</button>
         <button class="mode" type="button" role="tab" data-mode="stairs">Лестницы</button>
         <button class="mode" type="button" role="tab" data-mode="parks">Парковые территории</button>
-        <a class="mode-ext" href="https://obhod-sao.ru/api/plitka/review/" target="_blank" rel="noopener">Тротуары ОДХ (Плитка) ↗</a>
+        <button class="mode" type="button" role="tab" data-mode="plitka">Тротуары ОДХ (Плитка)</button>
       </div>
       <section id="parkWorkspace" class="park-workspace" aria-labelledby="parkHeading" hidden>
         <header class="park-heading">
@@ -230,6 +231,7 @@
       <p class="status" id="listStatus" role="status"></p>
       <div class="objects" id="list"></div>
       <button class="secondary more" id="more" type="button" hidden>Показать ещё</button>
+      <section id="plitkaReviewRoot" hidden></section>
     </section>
     <section id="objectView" hidden>
       <div class="object-head">
@@ -281,6 +283,7 @@
     <div id="viewerTools"></div>
   </dialog>
   <script src="../object-maps/review-hotkeys.js?v=20261204"></script>
+  <script src="plitka-review-tab.js?v=20261223"></script>
   <script src="../odh-map/api-config.js"></script><script>if (["127.0.0.1", "localhost"].includes(location.hostname)) ODHApi.setBase("http://127.0.0.1:8789");</script><script src="../object-maps/tpu-photo-api.js"></script><script src="../object-maps/review-reasons.js?v=20261204-rework-keys"></script>
   <script>
   (() => {
@@ -380,6 +383,10 @@
       },
       mapLink: (row) => (DISTRICT_SLUGS[row.district] || 'index') + '.html?parkPoint=' + encodeURIComponent(row.source_point_id),
     };
+    MODES.plitka = {
+      base: '/api/object-photo-points/plitka',
+      custom: true,
+    };
     const showsNoSidewalk = () => ['sidewalks', 'odh-sidewalks', 'yard-paths'].includes(state.mode);
     const KIND_NAMES = { dp: 'Детская площадка', sp: 'Спортивная площадка' };
     const mode = () => MODES[state.mode];
@@ -465,7 +472,34 @@
     el('noSidewalkGroup').ontoggle = () => { if (el('noSidewalkGroup').open) loadNoSidewalk(); };
     el('refreshNoSidewalk').onclick = loadNoSidewalk;
 
+    let plitkaReviewTab = null;
+    function ensurePlitkaTab() {
+      if (!plitkaReviewTab && typeof window.initPlitkaReviewTab === 'function') {
+        plitkaReviewTab = window.initPlitkaReviewTab({
+          root: el('plitkaReviewRoot'),
+          api,
+          openViewer: (url, title) => {
+            const dlg = el('photoViewer');
+            el('photoViewerTitle').textContent = title || 'Фото';
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = title || 'Фото';
+            img.style.cssText = 'position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;transform:translate(-50%,-50%);object-fit:contain;';
+            el('photoStage').replaceChildren(img);
+            el('viewerTools').replaceChildren();
+            if (!dlg.open) dlg.showModal();
+          },
+        });
+      }
+      return plitkaReviewTab;
+    }
+
     async function load() {
+      if (state.mode === 'plitka') {
+        const tab = ensurePlitkaTab();
+        if (tab) await tab.load();
+        return;
+      }
       setStatus('listStatus', 'Загружаем очередь…');
       try { await refreshQueue(); }
       catch (error) { setStatus('listStatus', 'Не удалось загрузить очередь: ' + error.message, true); }
@@ -1051,9 +1085,16 @@
         button.setAttribute('aria-selected', String(active));
       });
       const parksMode = state.mode === 'parks';
+      const plitkaMode = state.mode === 'plitka';
       el('workspace').classList.toggle('park-mode', parksMode);
       for (const id of ['parkWorkspace', 'parkQueueHead', 'parkCardGuide']) el(id).hidden = !parksMode;
-      el('counts').hidden = parksMode;
+      el('plitkaReviewRoot').hidden = !plitkaMode;
+      if (!plitkaMode && plitkaReviewTab) plitkaReviewTab.clear();
+      el('reviewToolbar').hidden = plitkaMode;
+      el('listStatus').hidden = plitkaMode;
+      el('list').hidden = plitkaMode;
+      if (plitkaMode) el('more').hidden = true;
+      el('counts').hidden = parksMode || plitkaMode;
       el('objectMapLink').classList.toggle('park-action', parksMode);
       if (parksMode) el('parkDistrictMount').append(el('districtFilterBox'));
       else el('reviewToolbar').prepend(el('districtFilterBox'));
@@ -1063,7 +1104,7 @@
       for (const button of document.querySelectorAll('.tab[data-park-only]')) button.hidden = !(parksMode || photoAdminMode);
       setTab(!(parksMode || photoAdminMode) && ['accepted', 'empty'].includes(state.tab) ? 'pending' : state.tab);
       el('kindFilterBox').hidden = state.mode !== 'playgrounds';
-      for (const id of ['exportAccepted', 'exportArchive', 'photoFromFilter', 'photoToFilter']) el(id).hidden = parksMode;
+      for (const id of ['exportAccepted', 'exportArchive', 'photoFromFilter', 'photoToFilter']) el(id).hidden = parksMode || plitkaMode;
       // Сборка архива принадлежит вкладке, на которой её запустили. При смене
       // вкладки старый опрос прекращаем и возвращаем кнопке обычный вид, иначе
       // на «Тротуарах» висел прогресс «139 из 4 466» от въездных групп.

@@ -3,7 +3,8 @@
 - На всех 16 картах районов САО (`districts/`) добавлен слой **«Оцифровка Тротуаров ОДХ (Плитка)»** (`districts/plitka-digitization-layer.js`, `districts/plitka-digitization-layer.css`): привычный формат точек и направлений с мульти-фото (1–10 шт.), отметкой **«Есть плитка / Нет плитки»** и фиксацией нарушений (8 видов, 1–10 фото).
 - Отдельная карта плитки (`https://obhod-sao.ru/api/plitka/`) остаётся открытой для всех 16 районов как подстраховка — обе площадки пишут в одну базу `sao-plitka` с защитой от повторной перезаписи уже отправленных/принятых точек.
 - В `photo-service/` добавлен защищённый внутренний мост (`/object-photo-points/plitka`, `photo-service/src/tpu-points/plitka-bridge.js`) к единой базе `sao-plitka` для мгновенной двусторонней синхронизации фотографий, отметок «Нет плитки», нарушений и решений префектуры с кабинетом приёмки (`https://obhod-sao.ru/api/plitka/review/`).
-- В `districts/review.html` добавлен быстрый переход в кабинет приёмки плитки; обновлены описания карточек в `hub/index.html`.
+- В `districts/review.html` добавлена отдельная внутренняя вкладка **«Тротуары ОДХ (Плитка)»** (`districts/plitka-review-tab.js`, `districts/plitka-review-tab.css`) — отображает и принимает только данные из карт районов (`district_map`). Отдельный кабинет `https://obhod-sao.ru/api/plitka/review/` теперь принимает только данные с отдельной карты (`separate_map`). В мост `photo-service` добавлен `GET /object-photo-points/plitka/review/queue`.
+- Обновлены описания карточек в `hub/index.html`.
 
 # 2026-12-22 — прямая ссылка на карту плитки в хабе и подсказка при медленном ответе
 
