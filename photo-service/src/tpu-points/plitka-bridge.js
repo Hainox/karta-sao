@@ -138,6 +138,8 @@ export function createPlitkaBridgeRouter({
 
     if (binary && upstream.ok) {
       res.set('Content-Type', upstream.headers.get('content-type') || 'image/jpeg');
+      const disposition = upstream.headers.get('content-disposition');
+      if (disposition) res.set('Content-Disposition', disposition);
       return res.status(upstream.status).send(buf);
     }
 
@@ -160,6 +162,18 @@ export function createPlitkaBridgeRouter({
 
   router.get('/review/queue', prefectureOnly, async (req, res) => {
     await forward(req, res, { path: '/review/queue' });
+  });
+
+  router.get('/review/report.xlsx', prefectureOnly, async (req, res) => {
+    const rawDistrict = typeof req.query.district === 'string' ? req.query.district.trim() : '';
+    if (rawDistrict) {
+      const canonical = canonicalPlitkaDistrict(rawDistrict);
+      if (!canonical) {
+        return res.status(400).json({ error: 'Неизвестный район САО.' });
+      }
+      return forward(req, res, { path: `/review/report.xlsx?district=${encodeURIComponent(canonical)}`, binary: true });
+    }
+    await forward(req, res, { path: '/review/report.xlsx', binary: true });
   });
 
   router.get('/points', async (req, res) => {

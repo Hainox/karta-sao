@@ -311,6 +311,35 @@
       hLeft.append(make('h2', '', 'Тротуары ОДХ (Плитка) · приёмка с карт районов'));
       hLeft.append(make('p', '', 'Здесь отображаются только снимки, отметки «Нет плитки» и нарушения, отправленные с карт районов. Отдельная карта принимается в отдельном кабинете.'));
       const hActions = make('div', 'pr-head-actions');
+      const exportBtn = make('button', 'secondary', 'Excel: свод по фото');
+      exportBtn.type = 'button';
+      exportBtn.onclick = async () => {
+        exportBtn.disabled = true;
+        const prevText = exportBtn.textContent;
+        exportBtn.textContent = 'Готовим свод…';
+        try {
+          const r = await api.request(`${API_BASE}/review/report.xlsx`);
+          const blob = await r.blob();
+          const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' }).format(new Date());
+          const cd = r.headers.get('content-disposition') || '';
+          const mUtf = cd.match(/filename\*=UTF-8''([^;]+)/i);
+          const mAsc = cd.match(/filename="([^"]+)"/);
+          const name = mUtf ? decodeURIComponent(mUtf[1]) : (mAsc ? mAsc[1] : `Svod_foto_plitka_karty_raionov_SAO_${day}.xlsx`);
+          const href = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = href;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(href), 1500);
+        } catch (err) {
+          alert('Не удалось скачать свод Excel: ' + (err.message || err));
+        } finally {
+          exportBtn.disabled = false;
+          exportBtn.textContent = prevText;
+        }
+      };
       const refreshBtn = make('button', 'primary', '↻ Обновить');
       refreshBtn.type = 'button';
       refreshBtn.onclick = load;
@@ -318,7 +347,7 @@
       extLink.href = 'https://obhod-sao.ru/api/plitka/review/';
       extLink.target = '_blank';
       extLink.rel = 'noopener';
-      hActions.append(refreshBtn, extLink);
+      hActions.append(exportBtn, refreshBtn, extLink);
       head.append(hLeft, hActions);
       wrap.append(head);
 

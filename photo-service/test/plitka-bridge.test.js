@@ -93,6 +93,13 @@ test('разграничение прав, валидация границ, пр
     calls.push({ path: req.path, body: req.body, actor: decodeURIComponent(req.get('x-plitka-actor') || '') });
     res.json({ point: { id: req.params.id, state: req.body.status } });
   });
+  upstream.get('/bridge/review/report.xlsx', (req, res) => {
+    calls.push({ path: req.path, districtQuery: req.query.district || '', role: req.get('x-plitka-role') });
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': 'attachment; filename="Svod_foto_plitka_karty_raionov_SAO_2026-12-24.xlsx"',
+    }).send(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]));
+  });
 
   const upServer = await new Promise(resolve => {
     const s = upstream.listen(0, '127.0.0.1', () => resolve(s));
@@ -178,6 +185,19 @@ test('разграничение прав, валидация границ, пр
     });
     assert.equal(rev.status, 200);
     assert.equal(calls.at(-1).actor, 'Префектура САО');
+
+    // Свод Excel по каналу district_map — только префектура, бинарный .xlsx и Content-Disposition
+    assert.equal((await req('/review/report.xlsx', { role: 'district_editor', district: 'Бескудниковский' })).status, 403);
+    assert.equal((await req('/review/report.xlsx?district=' + encodeURIComponent('Несуществующий'), { role: 'prefecture_admin' })).status, 400);
+    const xlsAll = await req('/review/report.xlsx', { role: 'prefecture_admin', actor: 'Префектура САО' });
+    assert.equal(xlsAll.status, 200);
+    assert.match(xlsAll.headers.get('content-type'), /spreadsheetml/);
+    assert.match(xlsAll.headers.get('content-disposition'), /Svod_foto_plitka_karty_raionov_SAO_2026-12-24\.xlsx/);
+    assert.equal(Buffer.from(await xlsAll.arrayBuffer()).readUInt16LE(0), 0x4b50);
+    assert.equal(calls.at(-1).districtQuery, '');
+    const xlsDist = await req('/review/report.xlsx?district=' + encodeURIComponent('Хорошёвский'), { role: 'prefecture_admin' });
+    assert.equal(xlsDist.status, 200);
+    assert.equal(calls.at(-1).districtQuery, 'Хорошевский');
   } finally {
     await new Promise(resolve => server.close(resolve));
     await new Promise(resolve => upServer.close(resolve));
