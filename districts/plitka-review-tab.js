@@ -85,7 +85,7 @@
     }
 
     async function fetchQueue() {
-      const r = await api.request(`${API_BASE}/review/queue`);
+      const r = await api.request(`${API_BASE}/review/queue`, { cache: 'no-store' });
       state.data = await r.json();
     }
 
@@ -152,28 +152,29 @@
       if (state.busy) return;
       const nextBefore = nextPointAfter(pointId);
       state.busy = true;
+      let next = null;
       try {
         await action();
         await fetchQueue();
         const queue = decisionQueue();
-        const next = (nextBefore && queue.find(p => p.id === nextBefore.id))
+        next = (nextBefore && queue.find(p => p.id === nextBefore.id))
           || queue.find(p => p.id !== pointId)
           || null;
-        if (next) {
-          state.activePointId = next.id;
-          state.detailNotice = `Решение по ${pointId} сохранено — открыта следующая точка.`;
-          state.listNotice = '';
-          render();
-          window.scrollTo({ top: 0 });
-        } else {
-          state.activePointId = null;
-          state.detailNotice = '';
-          state.listNotice = `Решение по ${pointId} сохранено. В текущей очереди больше нет других точек.`;
-          render();
-          window.scrollTo({ top: 0 });
-        }
       } finally {
         state.busy = false;
+      }
+      if (next) {
+        state.activePointId = next.id;
+        state.detailNotice = `Решение по ${pointId} сохранено — открыта следующая точка.`;
+        state.listNotice = '';
+        render();
+        window.scrollTo({ top: 0 });
+      } else {
+        state.activePointId = null;
+        state.detailNotice = '';
+        state.listNotice = `Решение по ${pointId} сохранено. В текущей очереди больше нет других точек.`;
+        render();
+        window.scrollTo({ top: 0 });
       }
     }
 
