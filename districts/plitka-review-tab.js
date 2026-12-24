@@ -71,6 +71,8 @@
       district: '',
       search: '',
       activePointId: null,
+      detailNotice: '',
+      listNotice: '',
       busy: false,
       urls: [],
       thumbQueue: null,
@@ -82,11 +84,15 @@
       state.urls = [];
     }
 
+    async function fetchQueue() {
+      const r = await api.request(`${API_BASE}/review/queue`);
+      state.data = await r.json();
+    }
+
     async function load() {
       root.replaceChildren(make('div', 'pr-empty', 'Загружаем очередь плитки с карт районов…'));
       try {
-        const r = await api.request(`${API_BASE}/review/queue`);
-        state.data = await r.json();
+        await fetchQueue();
         render();
       } catch (err) {
         root.replaceChildren(make('div', 'pr-empty error', 'Не удалось загрузить очередь плитки: ' + (err.message || err)));
@@ -124,6 +130,53 @@
       });
     }
 
+    function decisionQueue() {
+      const pts = filterPoints();
+      if (state.subtab === 'pavement') {
+        const unreviewed = pts.filter(p => p.pavement_status === 'pending');
+        if (unreviewed.length) return unreviewed;
+      }
+      return pts;
+    }
+
+    function nextPointAfter(id) {
+      const queue = decisionQueue();
+      if (!queue.length) return null;
+      const idx = queue.findIndex(p => p.id === id);
+      if (idx < 0) return queue[0].id === id ? null : queue[0];
+      const next = queue[(idx + 1) % queue.length];
+      return next && next.id !== id ? next : null;
+    }
+
+    async function submitDecision(pointId, action) {
+      if (state.busy) return;
+      const nextBefore = nextPointAfter(pointId);
+      state.busy = true;
+      try {
+        await action();
+        await fetchQueue();
+        const queue = decisionQueue();
+        const next = (nextBefore && queue.find(p => p.id === nextBefore.id))
+          || queue.find(p => p.id !== pointId)
+          || null;
+        if (next) {
+          state.activePointId = next.id;
+          state.detailNotice = `Решение по ${pointId} сохранено — открыта следующая точка.`;
+          state.listNotice = '';
+          render();
+          window.scrollTo({ top: 0 });
+        } else {
+          state.activePointId = null;
+          state.detailNotice = '';
+          state.listNotice = `Решение по ${pointId} сохранено. В текущей очереди больше нет других точек.`;
+          render();
+          window.scrollTo({ top: 0 });
+        }
+      } finally {
+        state.busy = false;
+      }
+    }
+
     function renderDetail(point) {
       clearMedia();
       state.thumbQueue = createThumbQueue(api, 2);
@@ -132,11 +185,30 @@
       const left = make('div');
       const back = make('button', 'secondary', '← К списку точек');
       back.type = 'button';
-      back.onclick = () => { state.activePointId = null; render(); };
+      back.onclick = () => { state.activePointId = null; state.detailNotice = ''; render(); };
       left.append(back);
       left.append(make('h3', '', `${point.id} · ${point.address || 'Без адреса'}`));
       left.append(make('div', 'meta', `${point.district} · ${point.surface || 'Плитка'}${point.photo_created ? ' · фото ' + fmt(point.photo_created) : ''}`));
       const right = make('div', 'pr-head-actions');
+      const skipBtn = make('button', 'secondary', 'Пропустить →');
+      skipBtn.type = 'button';
+      const statusMsg = make('p', 'status', state.detailNotice || '');
+      state.detailNotice = '';
+      statusMsg.setAttribute('role', 'status');
+      skipBtn.onclick = () => {
+        if (state.busy) return;
+        const next = nextPointAfter(point.id);
+        if (next) {
+          state.activePointId = next.id;
+          state.detailNotice = '';
+          render();
+          window.scrollTo({ top: 0 });
+        } else {
+          statusMsg.textContent = 'Других точек в этой очереди нет.';
+          statusMsg.classList.remove('error');
+        }
+      };
+      right.append(skipBtn);
       const slug = DISTRICT_SLUGS[point.district];
       if (slug) {
         const mapLink = make('a', 'secondary', 'Точка на карте района →');
@@ -148,8 +220,6 @@
       head.append(left, right);
       wrap.append(head);
 
-      const statusMsg = make('p', 'status');
-      statusMsg.setAttribute('role', 'status');
       wrap.append(statusMsg);
 
       // Фотографии точки
@@ -178,16 +248,6 @@
         const acceptBtn = make('button', 'primary', 'Принять фото');
         acceptBtn.type = 'button';
         acceptBtn.disabled = state.busy;
-        acceptBtn.onclick = async () => {
-          state.busy = true; statusMsg.textContent = 'Сохраняем…';
-          try {
-            await post(`/points/${encodeURIComponent(point.id)}/review/photo`, { status: 'accepted', photoCreated: point.photo_created });
-            await load();
-          } catch (err) {
-            statusMsg.textContent = err.message || 'Ошибка сохранения';
-            statusMsg.classList.add('error');
-          } finally { state.busy = false; }
-        };
         const reworkToggle = make('button', 'danger', 'Вернуть на доработку');
         reworkToggle.type = 'button';
         const rejectBox = make('div', 'pr-reject-box');
@@ -200,17 +260,33 @@
         reasonSel.onchange = () => { if (reasonSel.value) reasonText.value = reasonSel.value; };
         const sendRework = make('button', 'danger', 'Отправить на доработку');
         sendRework.type = 'button';
-        sendRework.onclick = async () => {
-          const reason = reasonText.value.trim();
-          if (reason.length < 3) { statusMsg.textContent = 'Укажите причину возврата (от 3 знаков).'; statusMsg.classList.add('error'); return; }
-          state.busy = true; statusMsg.textContent = 'Отправляем на доработку…';
+        acceptBtn.onclick = async () => {
+          if (state.busy) return;
+          acceptBtn.disabled = reworkToggle.disabled = sendRework.disabled = true;
+          statusMsg.classList.remove('error');
+          statusMsg.textContent = 'Сохраняем…';
           try {
-            await post(`/points/${encodeURIComponent(point.id)}/review/photo`, { status: 'rework', reason, photoCreated: point.photo_created });
-            await load();
+            await submitDecision(point.id, () => post(`/points/${encodeURIComponent(point.id)}/review/photo`, { status: 'accepted', photoCreated: point.photo_created }));
           } catch (err) {
             statusMsg.textContent = err.message || 'Ошибка сохранения';
             statusMsg.classList.add('error');
-          } finally { state.busy = false; }
+            acceptBtn.disabled = reworkToggle.disabled = sendRework.disabled = false;
+          }
+        };
+        sendRework.onclick = async () => {
+          if (state.busy) return;
+          const reason = reasonText.value.trim();
+          if (reason.length < 3) { statusMsg.textContent = 'Укажите причину возврата (от 3 знаков).'; statusMsg.classList.add('error'); return; }
+          acceptBtn.disabled = reworkToggle.disabled = sendRework.disabled = true;
+          statusMsg.classList.remove('error');
+          statusMsg.textContent = 'Отправляем на доработку…';
+          try {
+            await submitDecision(point.id, () => post(`/points/${encodeURIComponent(point.id)}/review/photo`, { status: 'rework', reason, photoCreated: point.photo_created }));
+          } catch (err) {
+            statusMsg.textContent = err.message || 'Ошибка сохранения';
+            statusMsg.classList.add('error');
+            acceptBtn.disabled = reworkToggle.disabled = sendRework.disabled = false;
+          }
         };
         reworkToggle.onclick = () => { rejectBox.hidden = !rejectBox.hidden; };
         rejectBox.append(reasonSel, reasonText, sendRework);
@@ -229,24 +305,38 @@
         const pActions = make('div', 'pr-review-actions');
         const confirmBtn = make('button', 'primary', 'Подтвердить «Нет плитки»');
         confirmBtn.type = 'button';
-        confirmBtn.onclick = async () => {
-          try {
-            await post(`/points/${encodeURIComponent(point.id)}/review/pavement`, { status: 'confirmed', revision: point.flag_revision });
-            await load();
-          } catch (err) { statusMsg.textContent = err.message; statusMsg.classList.add('error'); }
-        };
         const dismissBtn = make('button', 'danger', 'Отклонить отметку');
         dismissBtn.type = 'button';
         const dBox = make('div', 'pr-reject-box'); dBox.hidden = true;
         const dText = make('textarea'); dText.placeholder = 'Причина отклонения отметки «Нет плитки» (от 3 знаков)…';
         const dSend = make('button', 'danger', 'Подтвердить отклонение'); dSend.type = 'button';
+        confirmBtn.onclick = async () => {
+          if (state.busy) return;
+          confirmBtn.disabled = dismissBtn.disabled = dSend.disabled = true;
+          statusMsg.classList.remove('error');
+          statusMsg.textContent = 'Сохраняем…';
+          try {
+            await submitDecision(point.id, () => post(`/points/${encodeURIComponent(point.id)}/review/pavement`, { status: 'confirmed', revision: point.flag_revision }));
+          } catch (err) {
+            statusMsg.textContent = err.message || 'Ошибка сохранения';
+            statusMsg.classList.add('error');
+            confirmBtn.disabled = dismissBtn.disabled = dSend.disabled = false;
+          }
+        };
         dSend.onclick = async () => {
+          if (state.busy) return;
           const reason = dText.value.trim();
           if (reason.length < 3) { statusMsg.textContent = 'Укажите причину отклонения.'; statusMsg.classList.add('error'); return; }
+          confirmBtn.disabled = dismissBtn.disabled = dSend.disabled = true;
+          statusMsg.classList.remove('error');
+          statusMsg.textContent = 'Сохраняем…';
           try {
-            await post(`/points/${encodeURIComponent(point.id)}/review/pavement`, { status: 'dismissed', reason, revision: point.flag_revision });
-            await load();
-          } catch (err) { statusMsg.textContent = err.message; statusMsg.classList.add('error'); }
+            await submitDecision(point.id, () => post(`/points/${encodeURIComponent(point.id)}/review/pavement`, { status: 'dismissed', reason, revision: point.flag_revision }));
+          } catch (err) {
+            statusMsg.textContent = err.message || 'Ошибка сохранения';
+            statusMsg.classList.add('error');
+            confirmBtn.disabled = dismissBtn.disabled = dSend.disabled = false;
+          }
         };
         dismissBtn.onclick = () => { dBox.hidden = !dBox.hidden; };
         dBox.append(dText, dSend);
@@ -350,6 +440,13 @@
       hActions.append(exportBtn, refreshBtn, extLink);
       head.append(hLeft, hActions);
       wrap.append(head);
+
+      if (state.listNotice) {
+        const noteEl = make('p', 'status', state.listNotice);
+        noteEl.setAttribute('role', 'status');
+        wrap.append(noteEl);
+        state.listNotice = '';
+      }
 
       const subtabs = make('div', 'pr-subtabs');
       [
