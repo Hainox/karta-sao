@@ -1,3 +1,9 @@
+# 2026-12-24 — эталонные Excel-своды с листом «Нарушения» в обоих кабинетах приёмки плитки ОДХ
+
+- В `sao-plitka` (`standard-report.mjs`, `review.mjs`, `bridge.mjs`) оба маршрута выгрузки Excel (`/api/plitka/review/report.xlsx` для отдельного кабинета и `/bridge/review/report.xlsx` для карт районов) переведены на стандартный эталонный формат САО из 4 листов: **«Свод по районам»**, **«Точки»**, **«На доработке»** и дополнительный лист **«Нарушения»** с полной изоляцией по контурам (`separate_map` и `district_map`).
+- В `photo-service/src/tpu-points/plitka-bridge.js` добавлен префектурный маршрут `GET /object-photo-points/plitka/review/report.xlsx` с передачей `Content-Disposition` и тестами в `photo-service/test/plitka-bridge.test.js`.
+- В `districts/plitka-review-tab.js` (подключён в `districts/review.html#plitka`) добавлена кнопка **«Excel: свод по фото»** для мгновенной выгрузки свежего свода по картам районов.
+
 # 2026-12-24 — полное разделение отдельного кабинета плитки ОДХ и слоя на картах районов на два независимых параллельных контура
 
 - Сервис `sao-plitka` переведён на раздельное хранение по ключу `(point, channel)` для двух независимых параллельных контуров по всем 16 районам САО: отдельного кабинета (`separate_map`: `https://obhod-sao.ru/api/plitka/` и `https://obhod-sao.ru/api/plitka/review/`) и слоя на картах районов (`district_map`: `districts/*.html` и `districts/review.html#plitka`).
