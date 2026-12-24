@@ -59,7 +59,8 @@ def test_plitka_district_layer_assets_cover_all_16_districts_and_match_backend()
     assert "Оцифровка Тротуаров ОДХ (Плитка)" in js
     assert "Есть плитка" in js and "Нет плитки" in js
     assert "+ Зафиксировать нарушение" in js
-    assert "https://obhod-sao.ru/api/plitka/review/" in js
+    assert "review.html#plitka" in js
+    assert "https://obhod-sao.ru/api/plitka/review/" not in js
     assert "#plitkaDigitizationLayer" in css
 
     for kind in EXPECTED_VIOLATIONS:
@@ -101,5 +102,7 @@ def test_all_16_district_pages_template_hub_and_review_cabinet_wire_plitka_layer
 
     hub_html = (ROOT / "hub" / "index.html").read_text(encoding="utf-8")
     assert "1 105 точек · 16 районов" in hub_html
+    assert "отдельный контур" in hub_html
+    assert "подстраховка" not in hub_html
     assert "650 точек" not in hub_html
     assert "8 карт районов + 8 отдельная карта" not in hub_html

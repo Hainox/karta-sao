@@ -1,13 +1,13 @@
-// Слой «Оцифровка Тротуаров ОДХ (Плитка)» на всех 16 районных картах САО.
-// Отдельная карта (/api/plitka/) остаётся открытой для всех 16 районов как подстраховка.
-// Все фото, отметки «Есть / Нет плитки» и нарушения сохраняются напрямую в единую базу
-// sao-plitka через мост фотослужбы и мгновенно синхронизируются с кабинетом приёмки плитки.
+// Слой «Оцифровка Тротуаров ОДХ (Плитка)» на всех 16 районных картах САО (канал district_map).
+// Работа на картах районов идёт независимо и параллельно с отдельным кабинетом (/api/plitka/, канал separate_map):
+// фото, статусы, отметки «Есть / Нет плитки» и нарушения хранятся в своём контуре district_map
+// и принимаются во вкладке «Тротуары ОДХ (Плитка)» кабинета приёмки районных карт (districts/review.html#plitka).
 window.initPlitkaDigitizationLayer = function ({
   container, map, card, district, apiRequest, centerSelection, popover, getUser, arrowSvg, featureStyle, editor,
 }) {
   const LAYER_NAME = 'Оцифровка Тротуаров ОДХ (Плитка)';
   const BASE = '/object-photo-points/plitka';
-  const REVIEW_CABINET_URL = 'https://obhod-sao.ru/api/plitka/review/';
+  const REVIEW_CABINET_URL = 'review.html#plitka';
   const COLOR = '#c7631b';
   const RING = '#7d3808';
   const DEFAULT_KINDS = Object.freeze([
@@ -915,7 +915,7 @@ window.initPlitkaDigitizationLayer = function ({
     if (isPref()) void loadPrefIssues();
     content.append(issueSec);
 
-    // 4. Раздел «Приёмка префектуры» (синхронизировано с кабинетом /api/plitka/review/)
+    // 4. Раздел «Приёмка префектуры» (канал district_map, кабинет districts/review.html#plitka)
     if (isPref()) {
       const revSec = node('section', '', 'pin-section');
       revSec.append(node('h3', 'Приёмка префектуры'));
@@ -957,7 +957,7 @@ window.initPlitkaDigitizationLayer = function ({
             if (checkbox.checked && allowed()) upsertPoint(saved);
             if (session.aborted) return;
             openPoint(saved, zoom, {
-              notice: decision === 'accepted' ? 'Фото принято (синхронизировано с кабинетом приёмки).' : 'Фото возвращено на доработку.',
+              notice: decision === 'accepted' ? 'Фото принято.' : 'Фото возвращено на доработку.',
               recenter: false,
             });
           } catch (err) {
