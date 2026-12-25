@@ -1,0 +1,852 @@
+/* ==========================================================================
+   Городской атлас САО · Civic GIS Design System (Light + Evening Dark Theme)
+   Единый визуальный язык хаба, 16 карт районов, сводных карт и кабинетов
+   приёмки. Спроектирован с опорой на GPU-анимации (transform/opacity),
+   табличную типографику и комфортную мобильную эргономику (44px+ touch).
+   ========================================================================== */
+
+:root {
+  /* Базовые токены Civic GIS (Светлая тема, синхронизирована с hub/index.html) */
+  --cg-ink: #0f2433;
+  --cg-ink-2: #243b4a;
+  --cg-muted: #526570;
+  --cg-line: #d6e1e4;
+  --cg-line-soft: #e7eef0;
+  --cg-canvas: #edf2f3;
+  --cg-panel: #ffffff;
+  --cg-surface: #f5f8f9;
+  --cg-surface-2: #eaf0f2;
+  --cg-accent: #0b7b74;
+  --cg-accent-2: #0f9d92;
+  --cg-accent-strong: #08625c;
+  --cg-accent-soft: #e5f5f3;
+  --cg-marine: #0d2536;
+  --cg-marine-mid: #103344;
+  --cg-marine-end: #0c4d4d;
+  --cg-gold: #d99f2b;
+  --cg-gold-soft: #fff5d9;
+  --cg-ok: #0b7f5d;
+  --cg-ok-soft: #e3f5ee;
+  --cg-review: #2563eb;
+  --cg-review-soft: #e5effd;
+  --cg-rework: #c81e46;
+  --cg-rework-soft: #fdecef;
+  --cg-progress: #d98f00;
+  --cg-empty: #6e7977;
+
+  /* Типографика и геометрия */
+  --cg-font: Inter, Manrope, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --cg-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --cg-radius-lg: 18px;
+  --cg-radius-md: 14px;
+  --cg-radius-sm: 10px;
+  --cg-shadow-sm: 0 2px 10px rgba(15, 36, 51, 0.06);
+  --cg-shadow-md: 0 12px 30px -12px rgba(15, 36, 51, 0.16), 0 2px 6px rgba(15, 36, 51, 0.06);
+  --cg-shadow-lg: 0 22px 48px -18px rgba(15, 36, 51, 0.24), 0 4px 12px rgba(15, 36, 51, 0.08);
+  --cg-frosted: rgba(255, 255, 255, 0.90);
+
+  /* Кривые движения (Emil Kowalski / Civic GIS Motion) */
+  --cg-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --cg-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --cg-fast: 140ms;
+  --cg-mid: 220ms;
+  --cg-sheet: 300ms;
+
+  /* Привязка унаследованных переменных разных карт к Civic GIS */
+  --ink: var(--cg-ink);
+  --ink-2: var(--cg-ink-2);
+  --muted: var(--cg-muted);
+  --line: var(--cg-line);
+  --line-soft: var(--cg-line-soft);
+  --paper: var(--cg-surface);
+  --canvas: var(--cg-canvas);
+  --panel: var(--cg-panel);
+  --surface: var(--cg-surface);
+  --accent: var(--cg-accent);
+  --accent-2: var(--cg-accent-2);
+  --accent-soft: var(--cg-accent-soft);
+  --green: var(--cg-ok);
+  --green-soft: var(--cg-ok-soft);
+  --brand: var(--cg-accent);
+  --brand-soft: var(--cg-accent-soft);
+  --navy: var(--cg-marine);
+  --teal: var(--cg-accent);
+  --teal-pale: var(--cg-accent-soft);
+  --red: var(--cg-rework);
+  --red-soft: var(--cg-rework-soft);
+  --blue: var(--cg-review);
+}
+
+/* ---------- Вечерняя тёмная тема (Evening Marine-Slate) ---------- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --cg-ink: #edf5f6;
+  --cg-ink-2: #c9dce2;
+  --cg-muted: #8ea9b7;
+  --cg-line: #233a4b;
+  --cg-line-soft: #1b2f3e;
+  --cg-canvas: #0b1620;
+  --cg-panel: #11212e;
+  --cg-surface: #162a39;
+  --cg-surface-2: #1c3446;
+  --cg-accent: #14b8a6;
+  --cg-accent-2: #2dd4bf;
+  --cg-accent-strong: #0d9488;
+  --cg-accent-soft: rgba(20, 184, 166, 0.16);
+  --cg-marine: #08121a;
+  --cg-marine-mid: #0d202e;
+  --cg-marine-end: #0a3b3c;
+  --cg-gold: #f5c451;
+  --cg-gold-soft: rgba(245, 196, 81, 0.16);
+  --cg-ok: #10b981;
+  --cg-ok-soft: rgba(16, 185, 129, 0.16);
+  --cg-review: #60a5fa;
+  --cg-review-soft: rgba(96, 165, 250, 0.18);
+  --cg-rework: #fb7185;
+  --cg-rework-soft: rgba(251, 113, 133, 0.18);
+  --cg-progress: #f59e0b;
+  --cg-empty: #7c95a3;
+  --cg-frosted: rgba(17, 33, 46, 0.90);
+  --cg-shadow-sm: 0 2px 12px rgba(2, 8, 14, 0.35);
+  --cg-shadow-md: 0 14px 34px -10px rgba(2, 8, 14, 0.58), 0 2px 8px rgba(2, 8, 14, 0.32);
+  --cg-shadow-lg: 0 24px 54px -14px rgba(2, 8, 14, 0.72), 0 4px 14px rgba(2, 8, 14, 0.42);
+
+  /* HUD-токены для тёмного режима */
+  --hud-ink: var(--cg-ink);
+  --hud-muted: var(--cg-muted);
+  --hud-line: var(--cg-line);
+  --hud-paper: var(--cg-canvas);
+  --hud-surface: var(--cg-panel);
+  --hud-accent: var(--cg-accent);
+  --hud-accent-strong: var(--cg-accent-2);
+  --hud-accent-soft: var(--cg-accent-soft);
+  --hud-ok: var(--cg-ok);
+  --hud-pending: var(--cg-review);
+  --hud-rework: var(--cg-rework);
+  --hud-danger: var(--cg-rework);
+  --hud-empty: var(--cg-empty);
+  --hud-shadow: var(--cg-shadow-md);
+}
+
+/* ---------- Единая типографика и базовый рендеринг ---------- */
+html, body {
+  font-family: var(--cg-font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background-color: var(--cg-canvas);
+  color: var(--cg-ink);
+}
+
+/* Табличные цифры для счётчиков, координат и сводок */
+.count, .count strong, .stat strong, .layer-count, .hud-meta, .chip b,
+.legend-code, .deg, .pin-head h2, .summary b, .idn-count, .idn-chip-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Тонкие современные скроллбары */
+.sidebar, .record-list, .queue-list, .list, .pin-body, .shoot-list, .details, .object-journal {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(82, 101, 112, 0.35) transparent;
+}
+html[data-theme="dark"] :is(.sidebar, .record-list, .queue-list, .list, .pin-body, .shoot-list, .details, .object-journal) {
+  scrollbar-color: rgba(142, 169, 183, 0.35) transparent;
+}
+
+/* ---------- Тактильный отклик и GPU-микровзаимодействия ---------- */
+button:not(:disabled),
+.hud-btn:not([disabled]),
+.btn:not(:disabled),
+.primary:not(:disabled),
+.secondary:not(:disabled),
+.danger:not(:disabled),
+.mode:not(:disabled),
+.tab:not(:disabled),
+.dist-link,
+.printbtn,
+.file-label,
+.export-btn,
+.link-action,
+.primary-action,
+.pa-btn,
+.pa-dataset,
+.cg-theme-toggle,
+.cg-sheet-fab {
+  transition:
+    background-color var(--cg-fast) var(--cg-ease-out),
+    border-color var(--cg-fast) var(--cg-ease-out),
+    color var(--cg-fast) var(--cg-ease-out),
+    box-shadow var(--cg-mid) var(--cg-ease-out),
+    transform var(--cg-fast) var(--cg-ease-out);
+}
+
+/* Нажатие: мгновенная тактильная отдача (scale 0.97) */
+:is(
+  .hud-btn, .btn, .primary, .secondary, .danger, .mode, .tab,
+  .dist-link, .printbtn, .export-btn, .primary-action, .pa-btn,
+  .cg-theme-toggle, .cg-sheet-fab, .sync, button.control
+):not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Hover-подъём только на устройствах с точным указателем (мышь) */
+@media (hover: hover) and (pointer: fine) {
+  :is(.card.organization, .grid .card, .object-row, .count, .stat, .layer-toggle):hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* Плавное появление диалогов и карточек (никогда из scale(0)) */
+dialog[open] {
+  animation: cg-modal-in 190ms var(--cg-ease-out);
+}
+@keyframes cg-modal-in {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Клавиатурные действия в кабинете приёмки — строго без лишних задержек */
+body.cg-kbd-nav :is(.card, .detail, .object-row, .item) {
+  transition-duration: 0ms !important;
+  animation: none !important;
+}
+
+/* ---------- Кнопка переключения светлой / вечерней темы ---------- */
+.cg-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--cg-line);
+  border-radius: 999px;
+  background: var(--cg-panel);
+  color: var(--cg-ink);
+  font: 700 12.5px/1 var(--cg-font);
+  cursor: pointer;
+  box-shadow: var(--cg-shadow-sm);
+  white-space: nowrap;
+}
+.cg-theme-toggle:hover {
+  border-color: var(--cg-accent);
+  color: var(--cg-accent);
+  background: var(--cg-accent-soft);
+}
+.cg-theme-toggle:focus-visible {
+  outline: 3px solid var(--cg-gold);
+  outline-offset: 2px;
+}
+.cg-theme-toggle svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: 0 0 auto;
+}
+.cg-theme-toggle .cg-theme-label {
+  display: none;
+}
+@media (min-width: 1120px) {
+  .cg-theme-toggle.cg-theme-wide .cg-theme-label {
+    display: inline;
+  }
+}
+
+/* Кнопка темы на тёмном шапочном градиенте */
+.cg-theme-toggle.cg-on-dark {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #edf7f6;
+  box-shadow: none;
+}
+.cg-theme-toggle.cg-on-dark:hover {
+  background: rgba(255, 255, 255, 0.20);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+/* Встраивание кнопки темы в бренд боковой панели карт районов */
+.sidebar .brand .cg-theme-toggle {
+  margin-left: auto;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+}
+
+/* Плавающий фолбэк если страница без шапки */
+.cg-theme-toggle.cg-floating {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 1600;
+}
+
+/* ---------- Фирменные векторные пиктограммы слоёв (UI-кит Civic GIS) ---------- */
+.cg-layer-icon {
+  display: inline-grid !important;
+  place-items: center;
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 8px !important;
+  border: 1px solid color-mix(in srgb, var(--cg-swatch-color, var(--cg-accent)) 32%, transparent) !important;
+  background: color-mix(in srgb, var(--cg-swatch-color, var(--cg-accent)) 14%, var(--cg-panel)) !important;
+  color: var(--cg-swatch-color, var(--cg-accent)) !important;
+  box-shadow: none !important;
+}
+.cg-layer-icon svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.layer-row.off .cg-layer-icon {
+  opacity: 0.72;
+}
+html[data-theme="dark"] .cg-layer-icon {
+  background: color-mix(in srgb, var(--cg-swatch-color, var(--cg-accent)) 22%, var(--cg-surface)) !important;
+  border-color: color-mix(in srgb, var(--cg-swatch-color, var(--cg-accent)) 45%, transparent) !important;
+}
+
+/* ---------- Единый стиль шапок (Civic Marine-Teal Hero & Frost Topbar) ---------- */
+.cg-hero-topbar,
+body.cg-page-review .topbar,
+body.cg-page-tpu .topbar,
+body.cg-page-tpu-review .topbar,
+body.cg-page-cabinet .top,
+body.cg-page-dpsp .top,
+.pa-topbar {
+  background:
+    radial-gradient(520px 220px at 88% -20%, rgba(20, 184, 166, 0.28), transparent 64%),
+    radial-gradient(360px 200px at 8% 120%, rgba(217, 159, 43, 0.16), transparent 62%),
+    linear-gradient(135deg, var(--cg-marine) 0%, var(--cg-marine-mid) 52%, var(--cg-marine-end) 100%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #f4f9fa !important;
+  box-shadow: 0 8px 24px -12px rgba(6, 20, 30, 0.36);
+}
+
+/* Светлая «морозная» верхняя панель для карт с белой шапкой */
+body.cg-page-yards .topbar,
+body.cg-page-odh .topbar,
+body.cg-page-flowerbeds > header,
+body.cg-page-districts-index .topbar {
+  background: var(--cg-frosted) !important;
+  border-bottom: 1px solid var(--cg-line) !important;
+  backdrop-filter: saturate(145%) blur(14px);
+  -webkit-backdrop-filter: saturate(145%) blur(14px);
+  color: var(--cg-ink) !important;
+}
+
+/* Современные карточки и боковые панели карт */
+body.cg-page-district .sidebar,
+body.cg-page-yards .sidebar,
+body.cg-page-odh .sidebar,
+body.cg-page-flowerbeds aside,
+body.cg-page-tpu .sidebar,
+body.cg-page-avd aside {
+  background: var(--cg-surface);
+  border-color: var(--cg-line);
+}
+
+body.cg-page-district .sidebar {
+  background:
+    radial-gradient(420px 240px at 0% 0%, rgba(11, 123, 116, 0.06), transparent 70%),
+    var(--cg-surface);
+}
+
+/* Кабинет приёмки (districts/review.html & tpu-review.html) — полировка под Stitch */
+body.cg-page-review .modes {
+  gap: 5px;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--cg-panel);
+  border-color: var(--cg-line);
+  box-shadow: var(--cg-shadow-sm);
+}
+body.cg-page-review .mode {
+  padding: 7px 13px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+body.cg-page-review .mode.active {
+  background: var(--cg-accent);
+  color: #fff;
+  box-shadow: 0 4px 12px -4px rgba(11, 123, 116, 0.55);
+}
+body.cg-page-review .count,
+body.cg-page-tpu-review .count {
+  border-radius: 14px;
+  box-shadow: var(--cg-shadow-sm);
+  transition: border-color var(--cg-fast) var(--cg-ease-out), box-shadow var(--cg-mid) var(--cg-ease-out), transform var(--cg-fast) var(--cg-ease-out);
+}
+body.cg-page-review .card,
+body.cg-page-tpu-review .card,
+body.cg-page-review .panel,
+body.cg-page-tpu-review .panel,
+body.cg-page-review .object-row,
+body.cg-page-tpu-review .object-row {
+  border-radius: 14px;
+  box-shadow: var(--cg-shadow-sm);
+}
+body.cg-page-review .tab.active,
+body.cg-page-tpu-review .tab.active {
+  background: var(--cg-accent);
+  border-color: var(--cg-accent);
+  color: #fff;
+}
+
+/* Карта цветников — осовремененные пилюли, фильтры и карточка */
+body.cg-page-flowerbeds .item {
+  transition: background-color var(--cg-fast) var(--cg-ease-out), border-color var(--cg-fast) var(--cg-ease-out);
+}
+body.cg-page-flowerbeds .detail {
+  border-radius: 16px;
+  box-shadow: var(--cg-shadow-lg);
+  border-color: var(--cg-line);
+  background: var(--cg-panel);
+  color: var(--cg-ink);
+  animation: cg-modal-in 180ms var(--cg-ease-out);
+}
+
+/* ОДХ — выравнивание старого тёмно-синего акцента с Civic Teal хаба */
+body.cg-page-odh .primary-action {
+  background: var(--cg-accent);
+  border-radius: 10px;
+  box-shadow: 0 6px 16px -6px rgba(11, 123, 116, 0.55);
+}
+body.cg-page-odh .primary-action:hover {
+  background: var(--cg-accent-strong);
+}
+body.cg-page-odh .link-action {
+  color: var(--cg-ink);
+  border-radius: 10px;
+}
+body.cg-page-odh .link-action:hover {
+  background: var(--cg-accent-soft);
+  color: var(--cg-accent);
+  text-decoration: none;
+}
+
+/* ---------- Мобильная сворачиваемая шторка карт (<= 820px) ---------- */
+.cg-sheet-handle {
+  display: none;
+}
+.cg-sheet-fab {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  body[data-cg-map-sheet] {
+    overflow-x: clip;
+  }
+
+  .cg-sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: sticky;
+    top: -18px;
+    z-index: 12;
+    width: calc(100% + 36px);
+    margin: -18px -18px 8px;
+    padding: 9px 16px;
+    min-height: 44px;
+    border: 0;
+    border-bottom: 1px solid var(--cg-line);
+    border-radius: 0;
+    background: var(--cg-frosted);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--cg-ink);
+    font: 800 13.5px/1.2 var(--cg-font);
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  .cg-sheet-handle-pill {
+    position: absolute;
+    left: 50%;
+    top: 5px;
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--cg-line);
+    transform: translateX(-50%);
+  }
+  .cg-sheet-handle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding-top: 4px;
+    color: var(--cg-accent);
+  }
+  .cg-sheet-handle-chev {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin-top: 4px;
+    border-radius: 999px;
+    background: var(--cg-accent-soft);
+    color: var(--cg-accent);
+    transition: transform var(--cg-sheet) var(--cg-ease-drawer);
+  }
+  .cg-sheet-handle svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Состояние «Свёрнутая панель → Полноэкранная карта» */
+  body.cg-sheet-collapsed .sidebar,
+  body.cg-sheet-collapsed aside.sidebar,
+  body.cg-sheet-collapsed.cg-page-flowerbeds aside,
+  body.cg-sheet-collapsed.cg-page-avd aside {
+    display: none !important;
+  }
+  body.cg-sheet-collapsed.cg-page-district .app {
+    grid-template-rows: 1fr !important;
+    height: 100dvh !important;
+  }
+  body.cg-sheet-collapsed.cg-page-district #map {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+  }
+  body.cg-sheet-collapsed.cg-page-yards .workspace,
+  body.cg-sheet-collapsed.cg-page-odh .workspace,
+  body.cg-sheet-collapsed.cg-page-tpu .workspace,
+  body.cg-sheet-collapsed.cg-page-flowerbeds .layout {
+    grid-template-rows: 1fr !important;
+    height: calc(100dvh - 60px) !important;
+  }
+  body.cg-sheet-collapsed.cg-page-yards .map-wrap,
+  body.cg-sheet-collapsed.cg-page-odh #map,
+  body.cg-sheet-collapsed.cg-page-tpu .map-panel,
+  body.cg-sheet-collapsed.cg-page-flowerbeds .mapwrap,
+  body.cg-sheet-collapsed.cg-page-avd .map-wrap {
+    height: 100% !important;
+    min-height: calc(100dvh - 76px) !important;
+  }
+
+  /* Плавающая кнопка возврата панели поверх полноэкранной карты (выше шкалы 500 m) */
+  body.cg-sheet-collapsed .cg-sheet-fab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    left: 14px;
+    bottom: max(50px, calc(env(safe-area-inset-bottom, 0px) + 50px));
+    z-index: 1450;
+    min-height: 46px;
+    padding: 0 16px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--cg-accent) 0%, var(--cg-accent-strong) 100%);
+    color: #ffffff;
+    font: 800 14px/1 var(--cg-font);
+    box-shadow: 0 12px 28px -8px rgba(11, 123, 116, 0.65), 0 2px 6px rgba(15, 36, 51, 0.22);
+    cursor: pointer;
+    animation: cg-modal-in 200ms var(--cg-ease-out);
+  }
+  .cg-sheet-fab svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+/* ==========================================================================
+   ПОЛНАЯ ПОДДЕРЖКА ВЕЧЕРНЕЙ ТЁМНОЙ ТЕМЫ (html[data-theme="dark"])
+   Нейтрализует жёсткие #fff / светлые заливки во всех унаследованных страницах
+   ========================================================================== */
+
+html[data-theme="dark"] body {
+  background: var(--cg-canvas) !important;
+  color: var(--cg-ink) !important;
+}
+
+/* Хаб (hub/index.html) */
+html[data-theme="dark"] .topbar {
+  background: var(--cg-frosted) !important;
+  border-bottom-color: var(--cg-line) !important;
+}
+html[data-theme="dark"] .topbar.scrolled {
+  background: rgba(17, 33, 46, 0.96) !important;
+}
+html[data-theme="dark"] :is(
+  .dash, .kpi-card, .dash-card, .catalog-section, .print-box, .pref-login, .catalog,
+  .map-card, .active-mini, .hl-card, .news-list a, .pref-table-wrap, .feed-panel,
+  .search input, .no-results
+) {
+  background: var(--cg-panel) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+html[data-theme="dark"] :is(.icon-btn, #hlTabs button, .pref button.ghost, .weather-days div, .done-chip, .pref-other-wrap, .seg-tabs, .district-chip) {
+  background: var(--cg-surface) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+html[data-theme="dark"] .live-badge {
+  background: var(--cg-accent-soft) !important;
+  color: var(--cg-accent-2) !important;
+}
+html[data-theme="dark"] .donut-bg {
+  stroke: var(--cg-surface-2) !important;
+}
+html[data-theme="dark"] .metro-mini-bar,
+html[data-theme="dark"] .work-bar {
+  background: var(--cg-surface-2) !important;
+}
+html[data-theme="dark"] .seg-tabs button.active,
+html[data-theme="dark"] .pref .seg-tabs button.active {
+  background: var(--cg-accent) !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] .work-row:hover {
+  background: var(--cg-surface-2) !important;
+}
+html[data-theme="dark"] .nav-pill {
+  color: var(--cg-ink-2) !important;
+}
+html[data-theme="dark"] .nav-pill:hover {
+  background: var(--cg-accent-soft) !important;
+  color: var(--cg-accent-2) !important;
+}
+
+/* Поля ввода, списки, селекты, кнопки */
+html[data-theme="dark"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  background: var(--cg-surface) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+html[data-theme="dark"] :is(input, select, textarea)::placeholder {
+  color: var(--cg-muted) !important;
+}
+html[data-theme="dark"] :is(.secondary, .btn:not(.primary):not(.danger), .tab:not(.active), button.control:not(.primary):not(.teal):not(.warn), .dist-link:not(.active), .hud-switch > summary, .icon-button, .close-btn, .secondary-btn) {
+  background: var(--cg-surface) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+html[data-theme="dark"] :is(.secondary, .btn:not(.primary):not(.danger), .tab:not(.active), button.control:not(.primary):not(.teal):not(.warn), .dist-link:not(.active)):hover {
+  border-color: var(--cg-accent) !important;
+  color: var(--cg-accent-2) !important;
+  background: var(--cg-accent-soft) !important;
+}
+
+/* Карточки, панели, строки слоёв, легенды, поповеры */
+html[data-theme="dark"] :is(
+  .sidebar, aside, .panel, .card, .count, .stat, .layer-row, .layer-toggle,
+  .shoot-login, .shoot-item, .shoot-slot, .shoot-upload, .ph-stage, .photo-viewer,
+  .object-row, .queue, .detail, .detail-panel, .record-item, .item, .filters,
+  .chip, .legend-district, .details, .file-label, .map-status, .map-key,
+  .feature-card, .file-card, .photo-card, .object-row, .site-map, .maf-item,
+  .maf-form, .overview-example, .history-drawer, .history-item, .park-workspace,
+  .park-report, .login form, .pa-panel, .pa-card, .pa-toolbar, .pa-sidebar,
+  .search-results, .search-result, .legend, .boundary-note, .workflow-check
+) {
+  background: var(--cg-panel) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+
+html[data-theme="dark"] :is(.detail-row, .meta div, .site-meta div, .photo-form, .route-guide, .route-controls, .photo-panel, .photo-panel img, .compare-photos figcaption, .slot-empty-box, .photo, .photo-stage, .card .photo) {
+  background: var(--cg-surface) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+
+html[data-theme="dark"] :is(.hud-seg, .modes) {
+  background: var(--cg-surface) !important;
+  border-color: var(--cg-line) !important;
+}
+html[data-theme="dark"] .hud-seg > button.active {
+  background: var(--cg-panel) !important;
+  color: var(--cg-accent-2) !important;
+}
+
+html[data-theme="dark"] .hud-callout,
+html[data-theme="dark"] .notice,
+html[data-theme="dark"] .status:not(.error):not(.hud-toast) {
+  background: rgba(20, 184, 166, 0.13) !important;
+  border-color: rgba(20, 184, 166, 0.34) !important;
+  color: #b7efe8 !important;
+}
+html[data-theme="dark"] .hud-toast {
+  background: #13293a !important;
+  border: 1px solid #2a475c !important;
+  color: #edf5f6 !important;
+}
+html[data-theme="dark"] .hud-lead {
+  color: var(--cg-muted) !important;
+}
+html[data-theme="dark"] #map > div[style*="background:white"],
+html[data-theme="dark"] #map > div[style*="background: white"] {
+  background: var(--cg-frosted) !important;
+  color: var(--cg-ink) !important;
+  border: 1px solid var(--cg-line) !important;
+  border-radius: 8px !important;
+}
+html[data-theme="dark"] .status.error,
+html[data-theme="dark"] .comment,
+html[data-theme="dark"] .danger,
+html[data-theme="dark"] .pin-return,
+html[data-theme="dark"] .shoot-return-note,
+html[data-theme="dark"] .record-item.rework-item {
+  background: rgba(251, 113, 133, 0.15) !important;
+  border-color: rgba(251, 113, 133, 0.42) !important;
+  color: #fecdd3 !important;
+}
+
+html[data-theme="dark"] .hud-summary {
+  background: var(--cg-frosted) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+html[data-theme="dark"] .hud-bar {
+  background: var(--cg-surface-2) !important;
+}
+html[data-theme="dark"] .hud-menu-list {
+  background: var(--cg-panel) !important;
+  border-color: var(--cg-line) !important;
+}
+html[data-theme="dark"] .hud-menu-list > * {
+  color: var(--cg-ink) !important;
+}
+html[data-theme="dark"] .brand-mark.atlas-emblem {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+/* Тёмный режим: поповер точки и слой ИДН / знаков 1.17 */
+html[data-theme="dark"] .pin-card,
+html[data-theme="dark"] .pin-tail {
+  background: var(--cg-panel) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+html[data-theme="dark"] .pin-head {
+  background: color-mix(in srgb, var(--kind, #14b8a6) 18%, var(--cg-surface)) !important;
+}
+html[data-theme="dark"] .pin-kind {
+  color: color-mix(in srgb, var(--kind, #14b8a6) 65%, #ffffff) !important;
+}
+html[data-theme="dark"] .pin-body > .card strong,
+html[data-theme="dark"] .card strong {
+  color: var(--cg-accent-2) !important;
+}
+html[data-theme="dark"] .pin-dial-ring {
+  fill: var(--cg-surface) !important;
+  stroke: var(--cg-line) !important;
+}
+html[data-theme="dark"] .pin-drop,
+html[data-theme="dark"] .pin-body .shoot-upload {
+  background: var(--cg-surface) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+html[data-theme="dark"] .pin-actions button:not(.primary):not(.rework-slot) {
+  background: var(--cg-surface) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+html[data-theme="dark"] .pin-section {
+  border-top-color: var(--cg-line) !important;
+}
+
+/* Тёмный режим для панели ИДН и знаков 1.17 */
+html[data-theme="dark"] .idn-panel {
+  background: linear-gradient(180deg, rgba(20, 184, 166, 0.14) 0%, var(--cg-panel) 48%) !important;
+  border-color: rgba(20, 184, 166, 0.34) !important;
+}
+html[data-theme="dark"] .idn-card,
+html[data-theme="dark"] .idn-chip:not(.active),
+html[data-theme="dark"] .idn-dl,
+html[data-theme="dark"] .idn-meta-grid > div {
+  background: var(--cg-surface) !important;
+  border-color: var(--cg-line) !important;
+  color: var(--cg-ink) !important;
+}
+html[data-theme="dark"] .idn-seg {
+  background: var(--cg-canvas) !important;
+  border-color: var(--cg-line) !important;
+}
+html[data-theme="dark"] .idn-seg button.active {
+  background: var(--cg-surface-2) !important;
+  color: var(--cg-accent-2) !important;
+}
+html[data-theme="dark"] .idn-pref-tag {
+  background: var(--cg-gold-soft) !important;
+  border-color: rgba(245, 196, 81, 0.42) !important;
+  color: var(--cg-gold) !important;
+}
+
+/* Тёмный режим: растровые подложки Leaflet (только тайлы, маркеры остаются в истинных цветах) */
+html[data-theme="dark"] .leaflet-container {
+  background: #0b1620 !important;
+}
+html[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(190deg) brightness(0.84) contrast(1.06) saturate(0.72);
+}
+html[data-theme="dark"] .leaflet-popup-content-wrapper,
+html[data-theme="dark"] .leaflet-popup-tip {
+  background: var(--cg-panel) !important;
+  color: var(--cg-ink) !important;
+  border: 1px solid var(--cg-line);
+}
+html[data-theme="dark"] .leaflet-control-zoom a {
+  background: var(--cg-panel) !important;
+  color: var(--cg-ink) !important;
+  border-color: var(--cg-line) !important;
+}
+html[data-theme="dark"] .leaflet-control-attribution {
+  background: rgba(11, 22, 32, 0.82) !important;
+  color: var(--cg-muted) !important;
+}
+
+/* Тёмный режим: таблицы отчётов (парки / ДП-СП) */
+html[data-theme="dark"] .park-report th,
+html[data-theme="dark"] #completionTable th {
+  background: var(--cg-marine-end) !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] .park-report tbody tr:first-child,
+html[data-theme="dark"] #completionTable tbody tr:first-child {
+  background: rgba(20, 184, 166, 0.16) !important;
+}
+html[data-theme="dark"] .park-report tbody tr:nth-child(2n+3),
+html[data-theme="dark"] #completionTable tbody tr:nth-child(2n+3) {
+  background: var(--cg-surface) !important;
+}
+
+/* ---------- Уважение системной настройки уменьшенного движения ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

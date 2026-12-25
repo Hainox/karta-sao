@@ -38,3 +38,6 @@ photo-service/assets/yard-path-points.json
 
 # Domain-restricted browser basemap configuration; deploy separately.
 /districts/basemap/carto.json
+
+# Локальные макеты и экспорты Google Stitch (не публикуются в GitHub Pages).
+/.stitch/

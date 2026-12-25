@@ -157,7 +157,9 @@
     }
   </style>
 <link rel="stylesheet" href="atlas-brand.css?v=20261021">
-<link rel="stylesheet" href="atlas-hud.css?v=20261029b">
+<link rel="stylesheet" href="atlas-hud.css?v=20261225-civic">
+<link rel="stylesheet" href="civic-gis.css?v=20261225-civic">
+<script src="civic-gis.js?v=20261225-civic" defer></script>
 <style>
   /* Крупнее и спокойнее: читаемо в любом возрасте (общая основа — atlas-hud.css). */
   .brand small { font-size:12px; }
@@ -176,7 +178,7 @@
   .details:not(:empty) { animation:hud-reveal var(--hud-mid) var(--hud-ease); }
 </style>
 </head>
-<body>
+<body class="cg-page-yards" data-cg-map-sheet="yards">
   <div class="app">
     <header class="topbar">
       <div class="brand"><span class="brand-mark atlas-emblem"><img src="assets/sao-emblem.svg?v=20261021" alt="САО — Северный округ"></span><span><strong>Городской атлас САО</strong><small>Районы · участки · объекты</small></span></div>

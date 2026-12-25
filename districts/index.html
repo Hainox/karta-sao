@@ -2,21 +2,30 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Карты районов САО — городской атлас</title>
 <link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../atlas-brand.css?v=20261021">
+<link rel="stylesheet" href="../civic-gis.css?v=20261225-civic">
+<script src="../civic-gis.js?v=20261225-civic" defer></script>
 <style>
-:root{--ink:#102636;--muted:#63747d;--line:#d7e0e2;--paper:#f7f5ef;--canvas:#dfe8e8;--accent:#0d827c;}
-*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font-family:"Century Gothic",Inter,Arial,sans-serif}
-.topbar{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 22px;background:var(--paper);border-bottom:1px solid var(--line)}
+:root{--ink:#0f2433;--muted:#526570;--line:#d6e1e4;--paper:#f5f8f9;--canvas:#edf2f3;--accent:#0b7b74;}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(880px 460px at 8% -6%,rgba(11,123,116,.10),transparent 62%),var(--canvas);color:var(--ink);font-family:var(--cg-font,Inter,Manrope,Arial,sans-serif)}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 24px;background:var(--cg-frosted,rgba(255,255,255,.9));border-bottom:1px solid var(--line)}
 .topbar a{color:var(--accent);font-weight:800;text-decoration:none}
-.catalog{width:min(100% - 32px,1040px);margin:26px auto;padding:26px;background:#fff;border:1px solid var(--line);border-radius:18px}
-h1{margin:6px 0 4px;font-size:30px}.intro{color:var(--muted);font-size:16px;line-height:1.6;margin:0 0 20px}
+.topbar a:hover{text-decoration:underline}
+.topbar-sub{color:var(--muted);font-size:13.5px;margin-right:auto}
+.catalog{width:min(100% - 32px,1080px);margin:26px auto 44px;padding:28px;background:var(--cg-panel,#fff);border:1px solid var(--line);border-radius:20px;box-shadow:var(--cg-shadow-md)}
+h1{margin:6px 0 6px;font-size:clamp(24px,3.2vw,32px);letter-spacing:-.025em}.intro{color:var(--muted);font-size:15.5px;line-height:1.6;margin:0 0 22px}
+.intro a{color:var(--accent);font-weight:700}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 @media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.card{display:block;padding:16px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:inherit;text-decoration:none}
-.card:hover{border-color:var(--accent);box-shadow:0 8px 20px rgba(16,38,54,.1)}
-.organization{margin-bottom:18px;border-color:#a9cec8;background:#edf7f4}
-.card b{font-size:16px}.card span{display:block;margin-top:6px;color:var(--muted);font-size:13px}
-</style></head><body>
-<div class="topbar"><a href="../hub/">← Каталог карт</a><span style="color:var(--muted)">Карты районов САО · 16 муниципальных округов</span></div>
+@media(max-width:520px){.catalog{padding:18px;border-radius:16px}.grid{grid-template-columns:1fr}}
+.card{display:block;padding:16px 15px;border:1px solid var(--line);border-radius:14px;background:var(--cg-panel,#fff);color:inherit;text-decoration:none;box-shadow:var(--cg-shadow-sm);transition:border-color 160ms var(--cg-ease-out),box-shadow 220ms var(--cg-ease-out),transform 160ms var(--cg-ease-out)}
+.card:hover{border-color:var(--accent);box-shadow:0 10px 24px -10px rgba(15,36,51,.18)}
+.card:active{transform:scale(.98)}
+.organization{margin-bottom:18px;border-color:color-mix(in srgb,var(--accent) 42%,var(--line));background:var(--cg-accent-soft,#e5f5f3)}
+.card b{font-size:16px;display:block}.card span{display:block;margin-top:6px;color:var(--muted);font-size:13px}
+</style></head><body class="cg-page-districts-index">
+<div class="topbar"><a href="../hub/">← Каталог карт</a><span class="topbar-sub">Карты районов САО · 16 муниципальных округов</span></div>
 <main class="catalog">
 <p style="color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;margin:0">Районные карты</p>
 <h1>Карты районов САО</h1>
