@@ -1,0 +1,433 @@
+#idnSignsDigitizationLayer { margin-top: 6px; }
+#idnSignsDigitizationLayer[hidden] { display: none; }
+
+.idn-controls {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.idn-controls[hidden] { display: none; }
+
+.idn-subs {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.idn-subs .layer-row {
+  margin-top: 0;
+  padding: 6px 9px;
+}
+.idn-subs .layer-row .label { font-size: 13px; }
+
+.idn-swatch-tri {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 15px;
+  background: #1d4ed8;
+  clip-path: polygon(50% 4%, 98% 96%, 2% 96%);
+}
+
+.idn-filter-grid {
+  display: grid;
+  gap: 6px;
+}
+.idn-filter {
+  display: grid;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.idn-filter select,
+.idn-filter input {
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid #b8c5c8;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.idn-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  padding-top: 2px;
+  font-size: 11px;
+  color: #3d5159;
+}
+.idn-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.idn-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(15, 23, 42, 0.35);
+  flex: 0 0 auto;
+}
+.idn-legend-dot.triangle {
+  border: 0;
+  width: 11px;
+  height: 10px;
+  clip-path: polygon(50% 4%, 98% 96%, 2% 96%);
+}
+
+.idn-summary {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.idn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.idn-actions .hud-btn {
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+}
+
+.idn-list-box { margin-top: 2px; }
+.idn-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  width: 100%;
+  text-align: left;
+  background: #fff;
+}
+.idn-item.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.idn-item-title {
+  flex: 1 1 150px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  color: #33454d;
+}
+.idn-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.idn-badge.warn {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+.idn-badge.danger {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #f87171;
+}
+.idn-badge.info {
+  background: #e0f2fe;
+  color: #075985;
+  border: 1px solid #38bdf8;
+}
+
+/* Маркеры карты */
+.idn-sign-marker {
+  position: relative;
+  width: 24px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+.idn-sign-marker svg {
+  display: block;
+  width: 24px;
+  height: 22px;
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.45));
+}
+.idn-sign-marker:focus-visible,
+.idn-dot-marker:focus-visible {
+  outline: 3px solid #d99a00;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.idn-sign-marker.is-selected {
+  z-index: 60;
+}
+.idn-sign-marker.is-selected svg {
+  transform: scale(1.22);
+  filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 4px rgba(13, 130, 124, 0.95));
+}
+.idn-dot-marker.is-selected {
+  box-shadow: 0 0 0 3px #0d827c, 0 0 0 5px #fff, 0 2px 6px rgba(15, 23, 42, 0.5);
+  transform: translate(-50%, -50%) scale(1.25);
+}
+.idn-status-pip {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.45);
+}
+
+.idn-dot-marker {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1.5px rgba(15, 23, 42, 0.65), 0 1px 3px rgba(15, 23, 42, 0.4);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+.idn-dot-marker .idn-sign-marker.is-selected {
+  z-index: 60;
+}
+.idn-sign-marker.is-selected svg {
+  transform: scale(1.22);
+  filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 4px rgba(13, 130, 124, 0.95));
+}
+.idn-dot-marker.is-selected {
+  box-shadow: 0 0 0 3px #0d827c, 0 0 0 5px #fff, 0 2px 6px rgba(15, 23, 42, 0.5);
+  transform: translate(-50%, -50%) scale(1.25);
+}
+.idn-status-pip {
+  right: -4px;
+  top: -4px;
+  width: 7px;
+  height: 7px;
+}
+
+/* Карточка объекта */
+.idn-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 8px;
+}
+.idn-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.idn-card-links a,
+.idn-card-links button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid #8a979c;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.idn-card-links a:hover,
+.idn-card-links button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.idn-photo-stage {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: 96px;
+  margin: 6px 0 4px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.idn-photo-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  cursor: zoom-in;
+  transform: rotate(var(--idn-angle, 0deg));
+  transition: transform 0.15s ease;
+}
+.idn-photo-stage.side .idn-photo-preview {
+  max-height: 220px;
+  max-width: 220px;
+}
+.idn-photo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 6px;
+  justify-content: center;
+}
+.idn-photo-tools button {
+  min-height: 26px;
+  padding: 2px 8px;
+  border: 1px solid #a9b5ba;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.idn-photo-tools button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.idn-photo-meta {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.idn-pair-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.idn-pair-btn:hover {
+  background: var(--accent);
+  color: #fff;
+}
+.idn-inline-form {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.idn-inline-form textarea {
+  width: 100%;
+  min-height: 58px;
+  padding: 6px 8px;
+  border: 1px solid #a6b6c1;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12.5px;
+  resize: vertical;
+  box-sizing: border-box;
+}
+.idn-inline-form .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.idn-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.idn-photo-actions button,
+.idn-inline-form button {
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid #8a979c;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.idn-photo-actions button.primary,
+.idn-inline-form button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.idn-photo-actions button.danger,
+.idn-inline-form button.danger {
+  border-color: #d7193f;
+  color: #991b1b;
+  background: #fef2f2;
+}
+.idn-photo-actions button:disabled,
+.idn-inline-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.idn-photo-dialog {
+  max-width: min(92vw, 980px);
+  max-height: 92vh;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+}
+.idn-photo-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.72);
+}
+.idn-photo-dialog img {
+  display: block;
+  max-width: 88vw;
+  max-height: 76vh;
+  object-fit: contain;
+  transform: rotate(var(--idn-angle, 0deg));
+  transition: transform 0.15s ease;
+}
+.idn-photo-dialog .idn-dialog-stage {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: 220px;
+  background: #152026;
+  border-radius: 10px;
+}
+.idn-photo-dialog .idn-dialog-stage.side img {
+  max-height: 60vh;
+  max-width: 60vh;
+}
+.idn-photo-dialog .idn-dialog-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.idn-photo-dialog button {
+  margin-top: 8px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid #8a979c;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}

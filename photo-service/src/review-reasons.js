@@ -82,6 +82,7 @@ const SCOPED_SOURCES = {
   'odh-sidewalks': ['avd_sidewalk_test_photos', "SELECT review_comment AS reason FROM avd_sidewalk_test_photos WHERE status='rejected'"],
   'yard-paths': ['yard_path_slot_photos', "SELECT review_comment AS reason FROM yard_path_slot_photos WHERE status='rejected' AND archived_at IS NULL"],
   stairs: ['stair_slot_photos', "SELECT review_comment AS reason FROM stair_slot_photos WHERE status='rejected' AND archived_at IS NULL"],
+  'idn-signs': ['idn_sign_slot_photos', "SELECT review_comment AS reason FROM idn_sign_slot_photos WHERE status='rejected' AND archived_at IS NULL"],
   parks: ['park_digitization_photos', "SELECT review_comment AS reason FROM park_digitization_photos WHERE status='rejected'"],
   stop: ['photos', "SELECT f.review_reason AS reason FROM photos f JOIN objects o ON o.object_key=f.object_key WHERE f.review_status='rejected' AND o.object_type=$1"],
   pp: ['photos', "SELECT f.review_reason AS reason FROM photos f JOIN objects o ON o.object_key=f.object_key WHERE f.review_status='rejected' AND o.object_type=$1"],
@@ -102,7 +103,7 @@ export function rankScopedReviewReasons(rows, scope, limit=12) {
       if(/https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?7|8)[\s()-]*(?:\d[\s()-]*){10}/iu.test(text))continue;
       // Older records may contain a wrong selection from the previous global menu.
       if(!['parking','pocket'].includes(scope)&&/парковочн|напротив парковки|прямо на парковку|противоположного тротуара/iu.test(text))continue;
-      if(scope==='stairs'&&/стрелк|азимут|направлени[еяю] съ[её]мки/iu.test(text))continue;
+      if(['stairs','idn-signs'].includes(scope)&&/стрелк|азимут|направлени[еяю] съ[её]мки/iu.test(text))continue;
       if(!unique.has(key))unique.set(key,text);
     }
     for(const reason of unique.values())cleaned.push({reason,n});

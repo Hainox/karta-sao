@@ -178,6 +178,7 @@
         <button class="mode" type="button" role="tab" data-mode="yard-paths">ДТС</button>
         <button class="mode" type="button" role="tab" data-mode="stairs">Лестницы</button>
         <button class="mode" type="button" role="tab" data-mode="parks">Парковые территории</button>
+        <button class="mode" type="button" role="tab" data-mode="idn-signs">ИДН и знаки 1.17</button>
         <button class="mode" type="button" role="tab" data-mode="plitka">Тротуары ОДХ (Плитка)</button>
       </div>
       <section id="parkWorkspace" class="park-workspace" aria-labelledby="parkHeading" hidden>
@@ -365,6 +366,26 @@
       describe: (row) => 'Один фотослот',
       mapLink: (row) => (DISTRICT_SLUGS[row.district] || 'index') + '.html?stairPoint=' + encodeURIComponent(row.source_point_id),
     };
+    const idnSignsBase = '/api/object-photo-points/idn-signs/district';
+    MODES['idn-signs'] = {
+      ...MODES.stairs,
+      base: idnSignsBase,
+      photo: (frame, photo) => idnSignsBase + avdFramePhoto(frame, photo),
+      preview: (frame, photo) => idnSignsBase + avdFramePhoto(frame, photo) + '/preview',
+      reportFile: 'Svod_foto_IDN_Znaki_1_17_SAO_',
+      noun: 'объектов', listNoun: 'Объектов', open: 'Открыть объект →',
+      title: (row) => (row.kind === 'idn' ? 'ИДН' : 'Знак 1.17') + ' · ' + row.label.replace(/^(ИДН|Знак 1\.17)\s*·\s*/, '') + (row.object_id ? ' (ID ' + row.object_id + ')' : ''),
+      snapshot: 'Фото объекта ',
+      describe: (row) => {
+        const parts = [row.subtype || (row.kind === 'idn' ? 'ИДН' : 'Знак 1.17')];
+        if (row.balance_holder) parts.push(row.balance_holder);
+        if (row.outside_boundary) parts.push('вне границ САО');
+        if (row.balance_mismatch) parts.push('баланс ≠ граница');
+        if (row.geom_check && row.geom_check !== 'ОК') parts.push(row.geom_check);
+        return parts.join(' · ');
+      },
+      mapLink: (row) => (DISTRICT_SLUGS[row.district] || 'index') + '.html?idnSign=' + encodeURIComponent(row.source_point_id),
+    };
     const parkBase = '/api/object-photo-points/parks';
     function parkReference(park) {
       if (park?.asu_ids.length) return 'АСУ ОДС · ' + park.asu_ids.join(', ');
@@ -388,7 +409,12 @@
       custom: true,
     };
     const showsNoSidewalk = () => ['sidewalks', 'odh-sidewalks', 'yard-paths'].includes(state.mode);
-    const KIND_NAMES = { dp: 'Детская площадка', sp: 'Спортивная площадка' };
+    const KIND_FILTERS = {
+      playgrounds: { label: 'Вид площадки', options: [['', 'Детские и спортивные'], ['dp', 'Детские площадки'], ['sp', 'Спортивные площадки']] },
+      'idn-signs': { label: 'Вид объекта', options: [['', 'ИДН и знаки 1.17'], ['idn', 'Только ИДН'], ['sign_1_17', 'Только знаки 1.17']] },
+    };
+    const showsKindFilter = () => Object.hasOwn(KIND_FILTERS, state.mode);
+    const KIND_NAMES = { dp: 'Детская площадка', sp: 'Спортивная площадка', idn: 'ИДН', sign_1_17: 'Знак 1.17' };
     const mode = () => MODES[state.mode];
     const PAGE = 24;
     const el = (id) => document.getElementById(id);
@@ -573,10 +599,10 @@
       }));
     }
 
-    function canArchivePhoto() { return ['yard-paths','stairs'].includes(state.mode) && api.user()?.role === 'prefecture_admin'; }
+    function canArchivePhoto() { return ['yard-paths','stairs','idn-signs'].includes(state.mode) && api.user()?.role === 'prefecture_admin'; }
     function matchesFilters(row) {
       const district = el('districtFilter').value;
-      const kind = state.mode === 'playgrounds' ? el('kindFilter').value : '';
+      const kind = showsKindFilter() ? el('kindFilter').value : '';
       const park = state.mode === 'parks' ? el('parkFilter').value : '';
       const query = canArchivePhoto() ? el('pointSearch').value.trim().toLocaleLowerCase('ru') : '';
       const searchable = [row.label, row.source_point_id, row.point_id, row.object_id].filter(Boolean).join(' ').toLocaleLowerCase('ru');
@@ -1103,7 +1129,19 @@
       el('pointSearch').value = '';
       for (const button of document.querySelectorAll('.tab[data-park-only]')) button.hidden = !(parksMode || photoAdminMode);
       setTab(!(parksMode || photoAdminMode) && ['accepted', 'empty'].includes(state.tab) ? 'pending' : state.tab);
-      el('kindFilterBox').hidden = state.mode !== 'playgrounds';
+      const kindCfg = KIND_FILTERS[state.mode];
+      el('kindFilterBox').hidden = !kindCfg;
+      if (kindCfg) {
+        const select = el('kindFilter');
+        const labelNode = el('kindFilterBox').firstChild;
+        if (labelNode && labelNode.nodeType === Node.TEXT_NODE) labelNode.textContent = kindCfg.label;
+        const allowedValues = new Set(kindCfg.options.map(([v]) => v));
+        const prev = allowedValues.has(select.value) ? select.value : '';
+        select.replaceChildren(...kindCfg.options.map(([v, text]) => new Option(text, v)));
+        select.value = prev;
+      } else {
+        el('kindFilter').value = '';
+      }
       for (const id of ['exportAccepted', 'exportArchive', 'photoFromFilter', 'photoToFilter']) el(id).hidden = parksMode || plitkaMode;
       // Сборка архива принадлежит вкладке, на которой её запустили. При смене
       // вкладки старый опрос прекращаем и возвращаем кнопке обычный вид, иначе
@@ -1243,7 +1281,7 @@
       const button = el('exportAccepted');
       const params = new URLSearchParams();
       if (el('districtFilter').value) params.set('district', el('districtFilter').value);
-      if (state.mode === 'playgrounds' && el('kindFilter').value) params.set('kind', el('kindFilter').value);
+      if (showsKindFilter() && el('kindFilter').value) params.set('kind', el('kindFilter').value);
       if (el('photoFrom').value) params.set('from', el('photoFrom').value);
       if (el('photoTo').value) params.set('to', el('photoTo').value);
       button.disabled = true;

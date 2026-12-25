@@ -246,7 +246,7 @@
       sourceKind(obj) {
         const type = obj?.props?.geometry?.type;
         if (type === 'LineString' || type === 'MultiLineString') return 'lines';
-        if ((type === 'Polygon' || type === 'MultiPolygon') && String(obj?.props?.id || '').startsWith('metro-dts-')) return 'metro';
+        if ((type === 'Polygon' || type === 'MultiPolygon') && /^(?:metro-dts-|idn-poly:)/.test(String(obj?.props?.id || ''))) return 'metro';
         return 'base';
       }
       schedule(kind) {

@@ -6,6 +6,7 @@ import { createPedestrianPathSheetRouter } from './pedestrian-path-sheet.js';
 import { createParkDigitizationRouter } from './park-digitization.js';
 import { createYardPathLayerRouter } from './yard-path-layer.js';
 import { createStairLayerRouter } from './stair-layer.js';
+import { createIdnSignsLayerRouter } from './idn-signs-layer.js';
 import { createSidewalkTestLayerRouter } from './sidewalk-test-layer.js';
 import { createSidewalkPointsRouter } from './sidewalk-points.js';
 import { createPlitkaBridgeRouter } from './plitka-bridge.js';
@@ -37,6 +38,7 @@ export function createPhotoServicePointsAdapter({ pool, currentUser, boundary })
   app.use('/object-photo-points/parks', createParkDigitizationRouter({ authenticate, boundary, pool }));
   app.use('/object-photo-points/yard-paths', createYardPathLayerRouter({ authenticate, boundary, pool }));
   app.use('/object-photo-points/stairs', createStairLayerRouter({ authenticate, pool }));
+  app.use('/object-photo-points/idn-signs', createIdnSignsLayerRouter({ authenticate, pool }));
   app.use('/object-photo-points/sidewalk-test', createSidewalkTestLayerRouter({ authenticate, boundary, pool }));
   app.use('/object-photo-points/sidewalks', createSidewalkPointsRouter({ pool, authenticate, boundary }));
   app.use('/object-photo-points/plitka', createPlitkaBridgeRouter({ authenticate }));

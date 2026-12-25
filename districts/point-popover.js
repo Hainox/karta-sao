@@ -10,6 +10,8 @@ window.createPointPopover = function ({ map, card, mapElement }) {
     dp: { label: 'Детская площадка', color: '#2e9e52' },
     sp: { label: 'Спортивная площадка', color: '#1f78b4' },
     park: { color: '#007b80', label: 'Парковая территория' },
+    idn: { color: '#E63946', label: 'ИДН' },
+    sign_1_17: { color: '#1D4ED8', label: 'Знак 1.17' },
     sidewalk: { label: 'Тротуар', color: '#7b4fc9' },
     door: { label: 'Входная группа', color: '#1d3c4f' },
   };

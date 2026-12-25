@@ -4,7 +4,7 @@
 // при каждом входе и выходе. Точки берутся со службы фото, где префектура их
 // переносит, поворачивает и удаляет. Если служба недоступна или точки туда ещё
 // не загружены, показывается опубликованный файл слоя — без правок.
-window.initSidewalkShootLayer = function ({ map, slug, district, apiRequest, escapeHtml, centerSelection, popover, getUser, preparePointPhoto, editor, bearing, featureStyle, exitOtherEditing }) {
+window.initSidewalkShootLayer = function ({ map, slug, district, apiRequest, escapeHtml, centerSelection, popover, getUser, preparePointPhoto, editor, bearing, featureStyle, exitOtherEditing, isPicking }) {
   const container = document.getElementById('sidewalkShootLayer');
   const card = document.getElementById('card');
   const API = '/object-photo-points/sidewalks';
@@ -14,6 +14,10 @@ window.initSidewalkShootLayer = function ({ map, slug, district, apiRequest, esc
   const parkLayer = window.initParkDigitizationLayer?.({
     container, map, card, district, apiRequest, centerSelection, popover, getUser, arrowSvg, preparePointPhoto,
     bearing, featureStyle, exitOtherEditing,
+  });
+  const idnSignsLayer = window.initIdnSignsLayer?.({
+    container, map, card, district, apiRequest, centerSelection, popover, getUser, preparePointPhoto, editor,
+    isPicking: () => Boolean(isPicking?.()) || Boolean(parkLayer?.isPicking?.()),
   });
   const plitkaLayer = window.initPlitkaDigitizationLayer?.({
     container, map, card, district, apiRequest, centerSelection, popover, getUser, arrowSvg, featureStyle, editor,
@@ -349,6 +353,7 @@ window.initSidewalkShootLayer = function ({ map, slug, district, apiRequest, esc
       return created;
     },
     setParkVisible: on => parkLayer?.setVisible(on),
+    setIdnSignsVisible: on => idnSignsLayer?.setVisible(on),
     handleParkMapClick: coordinates => parkLayer?.handleMapClick(coordinates),
     isParkPicking: () => parkLayer?.isPicking(),
     cancelParkPicking: () => parkLayer?.cancelPicking(),
@@ -360,6 +365,7 @@ window.initSidewalkShootLayer = function ({ map, slug, district, apiRequest, esc
       plitkaLayer?.setVisible(on);
       visible = Boolean(on);
       if (!visible) {
+        idnSignsLayer?.setVisible(false);
         container.hidden = true;
         isOn = false;
         editor?.clear();

@@ -33,5 +33,8 @@ photo-service/assets/yard-path-points.json
 /projects/park-digitization/work/input/
 /projects/park-digitization/work/generated/
 
+# Закрытый каталог ИДН и знаков 1.17 — только на сервере фотослужбы (виден только префектуре).
+/photo-service/assets/idn-signs-points.json
+
 # Domain-restricted browser basemap configuration; deploy separately.
 /districts/basemap/carto.json

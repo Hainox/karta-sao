@@ -21,7 +21,7 @@ export function selectAcceptedPhotos(rows, { district, kind, from, to }) {
     || String(a.point_id).localeCompare(String(b.point_id)));
 }
 
-export async function buildAcceptedPhotoWorkbook(rows, loadPhoto, category) {
+export async function buildAcceptedPhotoWorkbook(rows, loadPhoto, category, kinds = kindNames) {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet('Принятые фото', { views: [{ state: 'frozen', ySplit: 1 }] });
   const headers = ['Район', 'Вид работ', 'ID объекта / точки', 'Адрес / задание', 'Широта точки', 'Долгота точки', 'Азимут', 'Загружено (МСК)', 'Принято (МСК)', 'Фото', 'Статус фото'];
@@ -32,7 +32,7 @@ export async function buildAcceptedPhotoWorkbook(rows, loadPhoto, category) {
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF183C35' } };
   for (const source of rows) {
     const item = sheet.addRow([
-      source.district, kindNames[source.kind] || category, String(source.object_id ?? source.point_id), source.label,
+      source.district, kinds[source.kind] || category, String(source.object_id ?? source.point_id), source.label,
       source.latitude, source.longitude, source.heading ?? null,
       source.uploaded_at ? dateTime.format(new Date(source.uploaded_at)) : null,
       source.reviewed_at ? dateTime.format(new Date(source.reviewed_at)) : null, null, 'Принято',
@@ -68,11 +68,11 @@ export async function acceptedPhotoBytes(pool, source, table, pointColumn = 'poi
 
 // Image decoding is memory-intensive; keep at most one export per process.
 let busy = false;
-export function mountAcceptedPhotoExport(router, { path = '/accepted.xlsx', prefecture, category, allowKind = false, loadRows, loadPhoto }) {
+export function mountAcceptedPhotoExport(router, { path = '/accepted.xlsx', prefecture, category, allowKind = false, kinds = kindNames, loadRows, loadPhoto }) {
   router.get(path, prefecture, async (req, res, next) => {
     const { district, kind, from, to } = req.query;
     if ((district !== undefined && !DISTRICTS.has(district))
-      || (kind !== undefined && (!allowKind || !Object.hasOwn(kindNames, kind) || typeof kind !== 'string'))
+      || (kind !== undefined && (!allowKind || !Object.hasOwn(kinds, kind) || typeof kind !== 'string'))
       || (from !== undefined && !validDay(from)) || (to !== undefined && !validDay(to)) || (from && to && from > to)) {
       return res.status(400).json({ error: 'Проверьте район, вид работ и даты загрузки.' });
     }
@@ -83,7 +83,7 @@ export function mountAcceptedPhotoExport(router, { path = '/accepted.xlsx', pref
       res.set('Cache-Control', 'private, no-store');
       if (!rows.length) return res.status(204).end();
       if (rows.length > LIMIT) return res.status(422).json({ error: `Найдено ${rows.length} фото. За один раз можно выгрузить ${LIMIT}; уточните район или даты загрузки.` });
-      const file = await buildAcceptedPhotoWorkbook(rows, loadPhoto, category);
+      const file = await buildAcceptedPhotoWorkbook(rows, loadPhoto, category, kinds);
       res.set('Content-Disposition', 'attachment; filename="accepted-photos.xlsx"');
       return res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(file);
     } catch (error) { next(error); }

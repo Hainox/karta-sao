@@ -46,6 +46,8 @@ services:
       # Внутренний мост синхронизации слоя «Оцифровка Тротуаров ОДХ (Плитка)» с контейнером sao-plitka.
       PLITKA_SERVICE_URL: ${PLITKA_SERVICE_URL:-http://sao-plitka:8796}
       PLITKA_BRIDGE_TOKEN: ${PLITKA_BRIDGE_TOKEN:-}
+      # Необязательный внешний путь к закрытому каталогу ИДН и знаков 1.17 (если смонтирован томом).
+      IDN_SIGNS_CATALOG_PATH: ${IDN_SIGNS_CATALOG_PATH:-}
     depends_on:
       database:
         condition: service_healthy
