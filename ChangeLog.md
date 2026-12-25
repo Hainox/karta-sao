@@ -1,3 +1,9 @@
+# 2026-12-25 — автоматическая выгрузка презентаций нарушений (.pptx) в обоих кабинетах приёмки плитки ОДХ
+
+- В `sao-plitka` добавлен модуль генерации презентаций `issues-pptx.mjs` с встроенным шаблоном **ДО / ПОСЛЕ** (`assets/pptx-template/`): 1 слайд на каждое выявленное нарушение, строго 1 основное фото в левой карточке «ДО», чистая правая карточка «ПОСЛЕ», шапка с районом, ID точки, ОДХ, датой, адресом и видом нарушения, сквозная нумерация и полные метаданные в заметках докладчика.
+- Добавлены защищённые маршруты с полной изоляцией контуров и поддержкой фильтрации по району: `GET /api/plitka/review/issues.pptx` (отдельный кабинет, `separate_map`), `GET /bridge/review/issues.pptx` и прокси `GET /object-photo-points/plitka/review/issues.pptx` в `photo-service/src/tpu-points/plitka-bridge.js` (карты районов, `district_map`).
+- В оба кабинета приёмки (`sao-plitka` `public/review.html` / `public/review.js` и `districts/plitka-review-tab.js` в `districts/review.html#plitka`) добавлены кнопки **«Презентация (.pptx)» / «Презентация нарушений (.pptx)»**; добавлены автотесты в `photo-service/test/plitka-bridge.test.js` и `sao-plitka/test.mjs`.
+
 # 2026-12-24 — эталонные Excel-своды с листом «Нарушения» в обоих кабинетах приёмки плитки ОДХ
 
 - В `sao-plitka` (`standard-report.mjs`, `review.mjs`, `bridge.mjs`) оба маршрута выгрузки Excel (`/api/plitka/review/report.xlsx` для отдельного кабинета и `/bridge/review/report.xlsx` для карт районов) переведены на стандартный эталонный формат САО из 4 листов: **«Свод по районам»**, **«Точки»**, **«На доработке»** и дополнительный лист **«Нарушения»** с полной изоляцией по контурам (`separate_map` и `district_map`).

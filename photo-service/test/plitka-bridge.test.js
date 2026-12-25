@@ -100,6 +100,21 @@ test('разграничение прав, валидация границ, пр
       'Content-Disposition': 'attachment; filename="Svod_foto_plitka_karty_raionov_SAO_2026-12-24.xlsx"',
     }).send(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]));
   });
+  upstream.get('/bridge/review/issues.pptx', (req, res) => {
+    calls.push({
+      path: req.path,
+      districtQuery: req.query.district || '',
+      onlyOpen: req.query.onlyOpen || '',
+      role: req.get('x-plitka-role'),
+    });
+    if (req.query.district === 'Молжаниновский') {
+      return res.status(404).json({ message: 'По выбранным фильтрам нарушений с карт районов пока нет.' });
+    }
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'Content-Disposition': 'attachment; filename="Narusheniya_plitka_karty_raionov_SAO_2026-12-25.pptx"',
+    }).send(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]));
+  });
 
   const upServer = await new Promise(resolve => {
     const s = upstream.listen(0, '127.0.0.1', () => resolve(s));
@@ -198,6 +213,24 @@ test('разграничение прав, валидация границ, пр
     const xlsDist = await req('/review/report.xlsx?district=' + encodeURIComponent('Хорошёвский'), { role: 'prefecture_admin' });
     assert.equal(xlsDist.status, 200);
     assert.equal(calls.at(-1).districtQuery, 'Хорошевский');
+
+    // Презентация нарушений (.pptx) по каналу district_map — только префектура, бинарный .pptx и 404 при пустой выборке
+    assert.equal((await req('/review/issues.pptx', { role: 'district_editor', district: 'Бескудниковский' })).status, 403);
+    assert.equal((await req('/review/issues.pptx?district=' + encodeURIComponent('Несуществующий'), { role: 'prefecture_admin' })).status, 400);
+    const pptxAll = await req('/review/issues.pptx', { role: 'prefecture_admin', actor: 'Префектура САО' });
+    assert.equal(pptxAll.status, 200);
+    assert.match(pptxAll.headers.get('content-type'), /presentationml\.presentation/);
+    assert.match(pptxAll.headers.get('content-disposition'), /Narusheniya_plitka_karty_raionov_SAO_2026-12-25\.pptx/);
+    assert.equal(Buffer.from(await pptxAll.arrayBuffer()).readUInt16LE(0), 0x4b50);
+    assert.equal(calls.at(-1).districtQuery, '');
+    assert.equal(calls.at(-1).onlyOpen, '');
+    const pptxDist = await req('/review/issues.pptx?district=' + encodeURIComponent('Хорошёвский') + '&onlyOpen=1', { role: 'prefecture_admin' });
+    assert.equal(pptxDist.status, 200);
+    assert.equal(calls.at(-1).districtQuery, 'Хорошевский');
+    assert.equal(calls.at(-1).onlyOpen, '1');
+    const pptxEmpty = await req('/review/issues.pptx?district=' + encodeURIComponent('Молжаниновский'), { role: 'prefecture_admin' });
+    assert.equal(pptxEmpty.status, 404);
+    assert.match((await pptxEmpty.json()).error, /нарушений/);
   } finally {
     await new Promise(resolve => server.close(resolve));
     await new Promise(resolve => upServer.close(resolve));

@@ -94,13 +94,15 @@ def test_all_16_district_pages_template_hub_and_review_cabinet_wire_plitka_layer
 
     review_html = (ROOT / "districts" / "review.html").read_text(encoding="utf-8")
     assert 'data-mode="plitka"' in review_html
-    assert "plitka-review-tab.js?v=20261224-next2" in review_html
+    assert "plitka-review-tab.js?v=20261225-pptx" in review_html
     assert "plitka-review-tab.css?v=20261223" in review_html
     assert (ROOT / "districts" / "plitka-review-tab.js").is_file()
     assert (ROOT / "districts" / "plitka-review-tab.css").is_file()
     review_tab_js = (ROOT / "districts" / "plitka-review-tab.js").read_text(encoding="utf-8")
     assert "/review/report.xlsx" in review_tab_js
     assert "Excel: свод по фото" in review_tab_js
+    assert "/review/issues.pptx" in review_tab_js
+    assert "Презентация нарушений (.pptx)" in review_tab_js
     assert "nextPointAfter" in review_tab_js
     assert "Пропустить →" in review_tab_js
     assert 'class="mode" href="https://obhod-sao.ru/api/plitka/review/"' not in review_html
