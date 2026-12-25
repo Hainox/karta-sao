@@ -431,6 +431,36 @@
           exportBtn.textContent = prevText;
         }
       };
+      const exportPptxBtn = make('button', 'secondary', state.district ? `Презентация: ${state.district} (.pptx)` : 'Презентация нарушений (.pptx)');
+      exportPptxBtn.type = 'button';
+      exportPptxBtn.onclick = async () => {
+        exportPptxBtn.disabled = true;
+        const prevText = exportPptxBtn.textContent;
+        exportPptxBtn.textContent = 'Готовим .pptx…';
+        try {
+          const qs = state.district ? `?district=${encodeURIComponent(state.district)}` : '';
+          const r = await api.request(`${API_BASE}/review/issues.pptx${qs}`);
+          const blob = await r.blob();
+          const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' }).format(new Date());
+          const cd = r.headers.get('content-disposition') || '';
+          const mUtf = cd.match(/filename\*=UTF-8''([^;]+)/i);
+          const mAsc = cd.match(/filename="([^"]+)"/);
+          const name = mUtf ? decodeURIComponent(mUtf[1]) : (mAsc ? mAsc[1] : `Narusheniya_plitka_karty_raionov_SAO_${day}.pptx`);
+          const href = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = href;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(href), 1500);
+        } catch (err) {
+          alert('Не удалось сформировать презентацию: ' + (err.message || err));
+        } finally {
+          exportPptxBtn.disabled = false;
+          exportPptxBtn.textContent = prevText;
+        }
+      };
       const refreshBtn = make('button', 'primary', '↻ Обновить');
       refreshBtn.type = 'button';
       refreshBtn.onclick = load;
@@ -438,7 +468,7 @@
       extLink.href = 'https://obhod-sao.ru/api/plitka/review/';
       extLink.target = '_blank';
       extLink.rel = 'noopener';
-      hActions.append(exportBtn, refreshBtn, extLink);
+      hActions.append(exportBtn, exportPptxBtn, refreshBtn, extLink);
       head.append(hLeft, hActions);
       wrap.append(head);
 

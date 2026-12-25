@@ -176,6 +176,27 @@ export function createPlitkaBridgeRouter({
     await forward(req, res, { path: '/review/report.xlsx', binary: true });
   });
 
+  router.get('/review/issues.pptx', prefectureOnly, async (req, res) => {
+    const params = new URLSearchParams();
+    const rawDistrict = typeof req.query.district === 'string' ? req.query.district.trim() : '';
+    if (rawDistrict) {
+      const canonical = canonicalPlitkaDistrict(rawDistrict);
+      if (!canonical) {
+        return res.status(400).json({ error: 'Неизвестный район САО.' });
+      }
+      params.set('district', canonical);
+    }
+    if (req.query.onlyOpen === '1' || req.query.onlyOpen === 'true') {
+      params.set('onlyOpen', '1');
+    }
+    const qs = params.toString();
+    await forward(req, res, {
+      path: qs ? `/review/issues.pptx?${qs}` : '/review/issues.pptx',
+      binary: true,
+      upload: true,
+    });
+  });
+
   router.get('/points', async (req, res) => {
     const requested = typeof req.query.district === 'string' ? req.query.district.trim() : '';
     let targetDistrict = '';
