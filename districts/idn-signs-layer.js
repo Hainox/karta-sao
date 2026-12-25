@@ -83,23 +83,70 @@ window.initIdnSignsLayer = function ({
   const controls = node('div', '', 'idn-controls');
   controls.hidden = true;
 
+  function makeBumpIconSvg(stripeColor, borderColor = '#ffffff') {
+    // Фирменная иконка физического ИДН: полосатый профиль «лежачего полицейского»
+    // с тёмным основанием и контрастными наклонными полосами цвета материала/режима.
+    const svg = svgEl('svg', { viewBox: '0 0 28 16', 'aria-hidden': 'true' });
+    svg.append(svgEl('rect', {
+      x: '1.2', y: '2.2', width: '25.6', height: '11.6', rx: '5.8',
+      fill: '#1e293b', stroke: borderColor, 'stroke-width': '1.6',
+    }));
+    // Наклонные световозвращающие полосы ИДН
+    svg.append(svgEl('polygon', { points: '5.5,3.5 9.6,3.5 7.4,12.5 3.6,12.5', fill: stripeColor }));
+    svg.append(svgEl('polygon', { points: '12.6,3.5 16.8,3.5 14.6,12.5 10.4,12.5', fill: stripeColor }));
+    svg.append(svgEl('polygon', { points: '19.8,3.5 23.8,3.5 22.0,12.5 17.6,12.5', fill: stripeColor }));
+    // Блик сверху — даёт объём выпуклой неровности
+    svg.append(svgEl('path', {
+      d: 'M6 4.4 H22', stroke: '#ffffff', 'stroke-opacity': '0.32', 'stroke-width': '1', 'stroke-linecap': 'round',
+    }));
+    return svg;
+  }
+
+  function makeSign117Svg({ borderColor, shieldColor = null, accentRing = null }) {
+    // Дорожный знак ГОСТ 1.17 «Искусственная неровность»:
+    // красный треугольник на белом фоне с чёрным силуэтом бугра (+ жёлтый/ТПУ щит при наличии) и стойка.
+    const svg = svgEl('svg', { viewBox: '0 0 28 28', 'aria-hidden': 'true' });
+    // Стойка знака
+    svg.append(svgEl('rect', { x: '12.7', y: '21.5', width: '2.6', height: '5.2', rx: '1', fill: '#334155', stroke: '#ffffff', 'stroke-width': '0.7' }));
+    if (shieldColor) {
+      svg.append(svgEl('rect', {
+        x: '2.2', y: '1.4', width: '23.6', height: '21.4', rx: '3.4',
+        fill: shieldColor, stroke: accentRing || '#1e293b', 'stroke-width': '1.3',
+      }));
+    }
+    svg.append(svgEl('polygon', {
+      points: '14,3.1 24.4,21.2 3.6,21.2',
+      fill: '#ffffff',
+      stroke: borderColor,
+      'stroke-width': '2.6',
+      'stroke-linejoin': 'round',
+    }));
+    // Силуэт искусственной неровности по ГОСТ 1.17 (дорожная линия + выпуклый бугор)
+    svg.append(svgEl('path', {
+      d: 'M7.7 18.6 H10.2 C11.4 18.6 12.1 14.3 14 14.3 C15.9 14.3 16.6 18.6 17.8 18.6 H20.3 V19.6 H7.7 Z',
+      fill: '#0f172a',
+    }));
+    return svg;
+  }
+
   const subs = node('div', '', 'idn-subs');
   const idnRow = node('label', '', 'layer-row');
   const idnToggle = node('input');
   idnToggle.type = 'checkbox';
   idnToggle.checked = true;
-  const idnSwatch = node('span', '', 'swatch');
-  idnSwatch.style.background = '#E63946';
+  const idnSwatch = node('span', '', 'idn-swatch-idn');
+  idnSwatch.append(makeBumpIconSvg('#E63946', '#1e293b'));
   const idnCount = node('span', '0', 'count');
-  idnRow.append(idnToggle, idnSwatch, node('span', 'ИДН (контуры и обзорные точки)', 'label'), idnCount);
+  idnRow.append(idnToggle, idnSwatch, node('span', 'ИДН (контуры и значки)', 'label'), idnCount);
 
   const signRow = node('label', '', 'layer-row');
   const signToggle = node('input');
   signToggle.type = 'checkbox';
   signToggle.checked = true;
   const signSwatch = node('span', '', 'idn-swatch-tri');
+  signSwatch.append(makeSign117Svg({ borderColor: '#DC2626' }));
   const signCount = node('span', '0', 'count');
-  signRow.append(signToggle, signSwatch, node('span', 'Знаки 1.17 (треугольники)', 'label'), signCount);
+  signRow.append(signToggle, signSwatch, node('span', 'Знаки 1.17 (ГОСТ)', 'label'), signCount);
   subs.append(idnRow, signRow);
 
   const filterGrid = node('div', '', 'idn-filter-grid');
@@ -319,24 +366,15 @@ window.initIdnSignsLayer = function ({
     el.title = label;
     el.setAttribute('aria-label', label);
 
-    const svg = svgEl('svg', { viewBox: '0 0 24 22', 'aria-hidden': 'true' });
-    svg.append(svgEl('polygon', {
-      points: '12,2 22,20 2,20',
-      fill,
-      stroke: colorSelect.value === 'type' && status === 'empty' ? '#ffffff' : stroke,
-      'stroke-width': colorSelect.value === 'type' && status === 'empty' ? '2.2' : '2.4',
-      'stroke-linejoin': 'round',
-    }));
-    svg.append(svgEl('polygon', {
-      points: '12,6.5 18.2,17.8 5.8,17.8',
-      fill: '#ffffff',
-      'fill-opacity': '0.92',
-      stroke: '#1e293b',
-      'stroke-width': '0.9',
-      'stroke-linejoin': 'round',
-    }));
-    svg.append(svgEl('path', { d: 'M7.5 16.3 Q12 11.2 16.5 16.3 Z', fill: '#0f172a' }));
-    el.append(svg);
+    const isTypeScheme = colorSelect.value === 'type';
+    const isYellowShield = point.yellowBg || point.subtype === 'Знак 1.17 (на жёлтом фоне)';
+    const isTpuShield = point.subtype === 'Знак 1.17 (ТПУ)';
+    const borderColor = isTypeScheme ? '#DC2626' : fill;
+    const shieldColor = isTypeScheme
+      ? (isYellowShield ? '#FACC15' : isTpuShield ? '#38BDF8' : null)
+      : (isYellowShield ? '#FEF08A' : null);
+    const accentRing = status !== 'empty' ? STATUS_COLORS[status] : stroke;
+    el.append(makeSign117Svg({ borderColor, shieldColor, accentRing }));
 
     const pip = makeStatusPip(status);
     if (pip) el.append(pip);
@@ -352,12 +390,13 @@ window.initIdnSignsLayer = function ({
     const status = photoStatusOf(point);
     const el = node('button', '', 'idn-dot-marker' + (point.id === selectedId ? ' is-selected' : ''));
     el.type = 'button';
-    el.style.background = fill;
     el.dataset.idnSignId = point.id;
     el.dataset.photoState = status;
     const label = `${point.subtype || 'ИДН'} · ID ${point.asuId} · ${point.odhName || district} · ${STATUS_LABELS[status]}`;
     el.title = label;
     el.setAttribute('aria-label', label);
+    const ring = status === 'empty' ? '#ffffff' : (STATUS_COLORS[status] || '#ffffff');
+    el.append(makeBumpIconSvg(fill, ring));
     const pip = makeStatusPip(status);
     if (pip) el.append(pip);
     el.addEventListener('click', (event) => {
