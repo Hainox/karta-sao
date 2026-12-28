@@ -1,4 +1,5 @@
 #idnSignsDigitizationLayer { margin-top: 6px; }
+#idnSignsDigitizationLayer [hidden],
 #idnSignsDigitizationLayer[hidden] { display: none; }
 
 .idn-controls {

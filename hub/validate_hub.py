@@ -26,7 +26,10 @@ parser.feed(page)
 assert parser.targets, "No map cards found in hub/index.html"
 assert "<iframe" not in page.lower()
 
+PLITKA_URLS = ("https://obhod-sao.ru/api/plitka/", "https://obhod-sao.ru/api/plitka/review/")
 for route in (
+    *PLITKA_URLS,
+    "../districts/review.html#idn-signs",
     "../",
     "../odh-map/",
     "../yards-print/",
@@ -36,6 +39,8 @@ for route in (
     assert route in parser.targets, f"Missing hub card route: {route}"
 
 for target in parser.targets:
+    if target in PLITKA_URLS:
+        continue
     parsed = urlsplit(target)
     assert parsed.path, f"Card is missing a destination: {target}"
     assert not parsed.scheme and not parsed.netloc, f"Expected a local card route: {target}"

@@ -180,7 +180,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 <link rel="stylesheet" href="../atlas-hud.css?v=20261225-civic">
 <link rel="stylesheet" href="point-popover.css?v=20261225-civic">
 <link rel="stylesheet" href="park-digitization-layer.css?v=1">
-<link rel="stylesheet" href="idn-signs-layer.css?v=20261225-v3">
+<link rel="stylesheet" href="idn-signs-layer.css?v=20261228-gbu">
 <link rel="stylesheet" href="plitka-digitization-layer.css?v=20261223-all16">
 <link rel="stylesheet" href="../civic-gis.css?v=20261225-civic">
 <script src="../civic-gis.js?v=20261225-civic" defer></script>
@@ -287,7 +287,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
 <script src="point-stack.js?v=20261102"></script>
 <script src="playground-photo-layer.js?v=20261208-fallback3"></script>
 <script src="park-digitization-layer.js?v=20261208-fallback3"></script>
-<script src="idn-signs-layer.js?v=20261225-v3"></script>
+<script src="idn-signs-layer.js?v=20261228-gbu"></script>
 <script src="plitka-digitization-layer.js?v=20261223-all16"></script>
 <script src="sidewalk-shoot-layer.js?v=20261225-idn2"></script>
 <script src="entrance-ref-layer.js?v=20261208-fallback3"></script>
@@ -1483,7 +1483,7 @@ h1{margin:2px 0 0;font-size:24px;line-height:1.15}
     if (state.sidewalkLayer) {
       state.sidewalkLayer.setVisible(isPrefecture() || isDistrictEditor());
       state.sidewalkLayer.setParkVisible?.(isPrefecture());
-      state.sidewalkLayer.setIdnSignsVisible?.(isPrefecture());
+      state.sidewalkLayer.setIdnSignsVisible?.(isPrefecture() || isDistrictEditor());
       state.sidewalkLayer.setYardPathVisible(isPrefecture() || isDistrictEditor() || isDtsDistrictEditor());
     }
     if (state.entranceLayer) state.entranceLayer.setVisible(isPrefecture());

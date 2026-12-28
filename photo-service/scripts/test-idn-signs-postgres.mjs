@@ -1,6 +1,7 @@
 // Реальный интеграционный тест слоя «Оцифровка ИДН и знаков 1.17» против PostgreSQL.
 // Запуск: IDN_SIGNS_TEST_DATABASE_URL=postgres://... node scripts/test-idn-signs-postgres.mjs
 import assert from 'node:assert/strict';
+import { DISTRICTS } from '../src/tpu-points/validation.js';
 import express from 'express';
 import { Pool } from 'pg';
 import { readFile } from 'node:fs/promises';
@@ -51,25 +52,38 @@ const js = async (path, role = admin, d = district, opt = {}) => {
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==', 'base64');
 
 try {
-  // Строго только префектура.
+  // Проверка всех назначений на отдельной БД.
   assert.equal((await req('/?district=' + encodeURIComponent(district), null)).status, 401);
-  assert.equal((await req('/?district=' + encodeURIComponent(district), ed)).status, 403);
+  const assigned = [];
+  for (const name of DISTRICTS) {
+    const { points } = await js('/?district=' + encodeURIComponent(name), ed, name);
+    assert.ok(points.length);
+    assert.ok(points.every(p => p.holderGroup === 'ГБУ Жилищник' && p.balanceHolder === 'Жилищник ' + name));
+    assigned.push(...points);
+  }
+  assert.equal(new Set(assigned.map(p => p.id)).size, 1006);
+  assert.equal(assigned.filter(p => p.kind === 'idn').length, 507);
+  assert.equal(assigned.filter(p => p.kind === 'sign_1_17').length, 499);
+  assert.equal((await req('/?district=' + encodeURIComponent(district), ed, 'Сокол')).status, 403);
   assert.equal((await req('/district/queue', ed)).status, 403);
   assert.equal((await req('/district/queue', ed, 'АвД САО')).status, 403);
 
   const list = await js('/?district=' + encodeURIComponent(district));
   assert.ok(list.points.length > 0);
+  const avd = list.points.find(p => p.holderGroup === 'АвД САО');
+  const avdFrame = '/district/frames/' + encodeURIComponent(avd.slots[0].id);
+  assert.equal((await req(avdFrame + '/photo', ed, district, { method: 'PUT' })).status, 404);
   const outside = list.points.find((p) => p.asuId === '982648551');
   assert.ok(outside && outside.outsideBoundary === true);
   const slotEnc = encodeURIComponent(outside.slots[0].id);
 
   // Загрузка, защита от дубля (уникальный частичный индекс), просмотр, превью.
-  let r = await req(`/district/frames/${slotEnc}/photo`, admin, district, {
+  let r = await req(`/district/frames/${slotEnc}/photo`, ed, district, {
     method: 'PUT', headers: { 'Content-Type': 'image/png', 'X-Photo-Filename': 'bump.png' }, body: png,
   });
   assert.equal(r.status, 201, await r.clone().text());
   let photo = (await r.json()).photo;
-  assert.equal((await req(`/district/frames/${slotEnc}/photo`, admin, district, {
+  assert.equal((await req(`/district/frames/${slotEnc}/photo`, ed, district, {
     method: 'PUT', headers: { 'Content-Type': 'image/png', 'X-Photo-Filename': 'dup.png' }, body: png,
   })).status, 409);
 
@@ -84,7 +98,7 @@ try {
   assert.equal(r.status, 200);
   assert.equal((await js('/district/queue')).counts.rework, 1);
 
-  r = await req(`/district/frames/${slotEnc}/photo`, admin, district, {
+  r = await req(`/district/frames/${slotEnc}/photo`, ed, district, {
     method: 'PUT', headers: { 'Content-Type': 'image/png', 'X-Photo-Filename': 'bump2.png' }, body: png,
   });
   assert.equal(r.status, 201);

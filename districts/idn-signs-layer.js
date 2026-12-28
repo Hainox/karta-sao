@@ -1,5 +1,5 @@
 // Закрытый слой «Оцифровка ИДН и знаков 1.17» на всех 16 картах районов САО.
-// Видим и доступен только учётной записи префектуры (prefecture_admin).
+// Для исполнителей API выдаёт только объекты их ГБУ.
 // Данные не публикуются в GitHub Pages: загружаются через защищённый API фотослужбы.
 // Формат: 1 объект = 1 фотослот без азимута (по образцу «Оцифровки Лестниц»).
 window.initIdnSignsLayer = function ({
@@ -56,6 +56,11 @@ window.initIdnSignsLayer = function ({
     return el;
   };
   const isPrefecture = () => getUser?.()?.role === 'prefecture_admin';
+  const canView = () => {
+    const user = getUser?.();
+    return isPrefecture() || (user?.role === 'district_editor' && user.district === district);
+  };
+  let visibleUser = '';
   const safeAsuUrl = (value) => (typeof value === 'string' && value.startsWith(ALLOWED_ASU_PREFIX) ? value : '');
   const formatNum = (value, digits = 2) => (typeof value === 'number' && Number.isFinite(value)
     ? value.toLocaleString('ru-RU', { maximumFractionDigits: digits })
@@ -196,7 +201,7 @@ window.initIdnSignsLayer = function ({
 
   const summary = node('div', '', 'idn-summary');
   const legend = node('div', '', 'idn-legend');
-  const hint = node('div', 'Один объект — один фотослот. Слой виден только префектуре.', 'shoot-hint');
+  const hint = node('div', 'Один объект — один фотослот. Выберите ИДН или знак на карте.', 'shoot-hint');
   hint.setAttribute('role', 'status');
 
   const actionsRow = node('div', '', 'idn-actions');
@@ -480,7 +485,7 @@ window.initIdnSignsLayer = function ({
     const point = points.find((p) => p.id === pointId);
     const existing = visuals.get(pointId);
     if (!point || !existing) {
-      if (mainToggle.checked && isPrefecture()) renderAll();
+      if (mainToggle.checked && canView()) renderAll();
       return;
     }
     if (!matchesFilters(point)) {
@@ -533,7 +538,7 @@ window.initIdnSignsLayer = function ({
 
   function renderAll() {
     clearMapObjects();
-    if (!mainToggle.checked || !isPrefecture()) return;
+    if (!mainToggle.checked || !canView()) return;
     const visiblePoints = filteredPoints();
     const idnVisible = visiblePoints.filter((p) => p.kind === 'idn');
     const signVisible = visiblePoints.filter((p) => p.kind === 'sign_1_17');
@@ -656,7 +661,7 @@ window.initIdnSignsLayer = function ({
   }
 
   function openCard(point) {
-    if (!isPrefecture() || !mainToggle.checked || isPicking?.()) return;
+    if (!canView() || !mainToggle.checked || isPicking?.()) return;
     clearActive();
     editor?.clear();
     setSelected(point.id);
@@ -690,6 +695,7 @@ window.initIdnSignsLayer = function ({
     addFact(facts, 'Тип / подтип', point.subtype || (isIdn ? 'ИДН' : 'Знак 1.17'));
     if (isIdn) addFact(facts, 'Материал', point.material);
     addFact(facts, 'ОДХ', point.odhName ? `${point.odhName}${point.odhId ? ` (ID ${point.odhId})` : ''}` : (point.odhId ? `ID ${point.odhId}` : ''));
+    if (point.balanceMismatch) addFact(facts, 'Район по геометрии', point.sourceDistrict);
     addFact(facts, 'Балансодержатель', point.balanceHolder);
     if (point.outsideBoundary) addFact(facts, 'Район в выгрузке', point.sourceDistrict);
     addFact(facts, 'Статус АСУ ОДС', point.status);
@@ -758,7 +764,7 @@ window.initIdnSignsLayer = function ({
   }
 
   function renderPhotoSlot(point, panel, current) {
-    if (active !== current || !isPrefecture()) return;
+    if (active !== current || !canView()) return;
     if (current.photoUrl) {
       URL.revokeObjectURL(current.photoUrl);
       current.photoUrl = null;
@@ -817,12 +823,12 @@ window.initIdnSignsLayer = function ({
       const uploadBtn = button('Загрузить фото', () => input.click(), 'primary');
       input.addEventListener('change', async () => {
         const fileRaw = input.files?.[0];
-        if (!fileRaw || active !== current || !isPrefecture()) return;
+        if (!fileRaw || active !== current || !canView()) return;
         uploadBtn.disabled = true;
         message.textContent = 'Отправляем фото…';
         try {
           const file = await preparePointPhoto(fileRaw);
-          if (!isPrefecture()) return;
+          if (!canView() || active !== current) return;
           const res = await apiRequest(`${framePath(point)}/photo`, {
             method: 'PUT',
             headers: {
@@ -850,7 +856,7 @@ window.initIdnSignsLayer = function ({
       actions.append(input, uploadBtn);
     }
 
-    if (status === 'pending' && slot.photoId) {
+    if (isPrefecture() && status === 'pending' && slot.photoId) {
       const acceptBtn = button('Принять фото', async () => {
         acceptBtn.disabled = true;
         rejectToggle.disabled = true;
@@ -877,7 +883,7 @@ window.initIdnSignsLayer = function ({
       actions.append(acceptBtn, rejectToggle);
     }
 
-    if (slot.photoId && ['pending', 'accepted', 'rework'].includes(status)) {
+    if (isPrefecture() && slot.photoId && ['pending', 'accepted', 'rework'].includes(status)) {
       actions.append(button('Убрать фото…', () => openArchiveForm(point, panel, current, message)));
     }
     if (actions.childElementCount) panel.append(actions);
@@ -1038,14 +1044,14 @@ window.initIdnSignsLayer = function ({
     const on = mainToggle.checked;
     mainRow.classList.toggle('off', !on);
     controls.hidden = !on;
-    if (!on || !isPrefecture()) return;
+    if (!on || !canView()) return;
     const controller = new AbortController();
     request = controller;
     hint.textContent = 'Загружаем ИДН и знаки 1.17…';
     try {
       const res = await apiRequest(`${BASE}?district=${encodeURIComponent(district)}`, { signal: controller.signal });
       const data = await res.json();
-      if (request !== controller || !isPrefecture() || !mainToggle.checked) return;
+      if (request !== controller || !canView() || !mainToggle.checked) return;
       points = Array.isArray(data.points) ? data.points : [];
       currentZoom = Number(map.zoom) || 13;
       overviewShown = currentZoom < OVERVIEW_MAX_ZOOM;
@@ -1082,13 +1088,28 @@ window.initIdnSignsLayer = function ({
 
   return {
     setVisible(on) {
-      root.hidden = !on || !isPrefecture();
-      if (root.hidden) {
+      const user = on && canView() ? getUser() : null;
+      const identity = user ? JSON.stringify([user.role, user.district, user.id, user.login]) : '';
+      const changed = visibleUser !== identity;
+      visibleUser = identity;
+      root.hidden = !user;
+      if (changed || root.hidden) {
         stop();
         mainToggle.checked = false;
         mainRow.classList.add('off');
         controls.hidden = true;
-      } else if (linkTarget && !mainToggle.checked) {
+        searchInput.value = '';
+        holderSelect.value = '';
+        colorSelect.value = 'type';
+        updateSubtypeOptions();
+        photoAngles.clear();
+        document.querySelectorAll('dialog.idn-photo-dialog[open]').forEach(dialog => dialog.close());
+      }
+      if (!user) return;
+      exportBtn.hidden = !isPrefecture();
+      holderSelect.parentElement.hidden = !isPrefecture();
+      colorSelect.querySelector('option[value="holder"]').disabled = !isPrefecture();
+      if (linkTarget && !mainToggle.checked) {
         mainToggle.checked = true;
         void load();
       }
