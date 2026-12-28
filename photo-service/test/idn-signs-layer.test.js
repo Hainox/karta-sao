@@ -213,7 +213,7 @@ test('indexIdnSignsCatalog rejects malformed entries and azimuth slots', () => {
   }));
 });
 
-test('idn-signs router strictly allows only prefecture_admin and supports full photo workflow', async () => {
+test('idn-signs router scopes field access by holder and supports full photo workflow', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'idn-signs-'));
   const catalogPath = join(dir, 'idn-signs-points.json');
   await writeFile(catalogPath, JSON.stringify(sampleCatalog), 'utf8');
@@ -247,7 +247,7 @@ test('idn-signs router strictly allows only prefecture_admin and supports full p
   });
 
   try {
-    // 401 unauthenticated & 403 for every non-prefecture role on every endpoint.
+    // 401 unauthenticated & 403 for non-field roles on every endpoint.
     const protectedEndpoints = [
       ['/?district=' + encodeURIComponent('Войковский'), 'GET'],
       ['/district/queue', 'GET'],
@@ -259,7 +259,7 @@ test('idn-signs router strictly allows only prefecture_admin and supports full p
     for (const [path, method] of protectedEndpoints) {
       assert.equal((await req(path, { method })).status, 401, `${method} ${path} must reject unauth`);
       for (const [role, district] of [
-        ['district_editor', 'Войковский'],
+        ['district_editor', 'Неизвестный'],
         ['dpsp_district_editor', 'Войковский'],
         ['district_editor', 'АвД САО'],
         ['reviewer', 'Войковский'],
@@ -269,6 +269,20 @@ test('idn-signs router strictly allows only prefecture_admin and supports full p
     }
 
     assert.equal((await req('/?district=' + encodeURIComponent('Неизвестный'), { role: 'prefecture_admin' })).status, 400);
+
+    const own = { role: 'district_editor', district: 'Войковский' };
+    const other = { ...own, district: 'Сокол' };
+    const list = (name, user) => req('/?district=' + encodeURIComponent(name), user);
+    assert.equal((await list(own.district, other)).status, 403);
+    assert.equal((await (await list(own.district, own)).json()).points.length, 1);
+    const assigned = (await (await list(other.district, other)).json()).points;
+    assert.equal(assigned.length, 1);
+    assert.equal(assigned[0].sourceDistrict, 'Хорошевский');
+    assert.equal(assigned[0].nearestPairId, null);
+    assert.equal(assigned[0].nearestPairM, null);
+    for (const [path, method] of protectedEndpoints.slice(1, -1)) {
+      assert.equal((await req(path, { ...own, method })).status, 403);
+    }
 
     // Prefecture reads Войковский including outsideBoundary IDN 982648551.
     const listRes = await req('/?district=' + encodeURIComponent('Войковский'), { role: 'prefecture_admin' });
@@ -281,7 +295,7 @@ test('idn-signs router strictly allows only prefecture_admin and supports full p
     assert.equal(listData.points[0].outsideBoundary, true);
     assert.equal(listData.points[0].slots[0].status, 'empty');
 
-    const horRes = await req('/?district=' + encodeURIComponent('Хорошевский'), { role: 'prefecture_admin' });
+    const horRes = await req('/?district=' + encodeURIComponent('Сокол'), { role: 'prefecture_admin' });
     assert.equal((await horRes.json()).points[0].balanceMismatch, true);
 
     // Upload validation & lifecycle.
@@ -296,7 +310,7 @@ test('idn-signs router strictly allows only prefecture_admin and supports full p
     const png = makePng();
     const uploadRes = await req(`/district/frames/${frameEnc}/photo`, {
       method: 'PUT',
-      role: 'prefecture_admin',
+      ...own,
       headers: { 'Content-Type': 'image/png', 'X-Photo-Filename': encodeURIComponent('test.png') },
       body: png,
     });
@@ -304,18 +318,29 @@ test('idn-signs router strictly allows only prefecture_admin and supports full p
     const { photo: uploaded } = await uploadRes.json();
     assert.equal(uploaded.status, 'pending');
 
+    const path = '/district/frames/' + frameEnc;
+    const photoPath = path + '/photos/' + uploaded.id;
+    for (const suffix of ['', '/preview']) {
+      assert.equal((await req(photoPath + suffix, other)).status, 404);
+      assert.equal((await req(photoPath + suffix, own)).status, 200);
+    }
+    assert.equal((await req(path + '/photo', { ...other, method: 'PUT' })).status, 404);
+    for (const suffix of ['/archive', '/review']) {
+      assert.equal((await req(photoPath + suffix, { ...own, method: 'POST' })).status, 403);
+    }
+
     // Duplicate active upload is rejected with 409.
     assert.equal((await req(`/district/frames/${frameEnc}/photo`, {
       method: 'PUT', role: 'prefecture_admin', headers: { 'Content-Type': 'image/png' }, body: png,
     })).status, 409);
 
-    // Fetch original and preview with private immutable cache headers.
+    // Fetch original and preview with no-store headers.
     const origRes = await req(`/district/frames/${frameEnc}/photos/${uploaded.id}`, { role: 'prefecture_admin' });
     assert.equal(origRes.status, 200);
-    assert.equal(origRes.headers.get('cache-control'), 'private, max-age=86400, immutable');
+    assert.equal(origRes.headers.get('cache-control'), 'private, no-store');
     const prevRes = await req(`/district/frames/${frameEnc}/photos/${uploaded.id}/preview`, { role: 'prefecture_admin' });
     assert.equal(prevRes.status, 200);
-    assert.equal(prevRes.headers.get('cache-control'), 'private, max-age=86400, immutable');
+    assert.equal(prevRes.headers.get('cache-control'), 'private, no-store');
 
     // Empty archive check with no accepted photos yet.
     assert.equal((await req('/district/accepted.xlsx', { role: 'prefecture_admin' })).status, 204);

@@ -1,6 +1,5 @@
 // Закрытый слой оцифровки ИДН и дорожных знаков 1.17 «Искусственная неровность».
-// Доступ строго только для учётных записей префектуры (prefecture_admin):
-// каталог не публикуется в GitHub Pages и не отдаётся районным учёткам или гостям.
+// Район видит задания своего ГБУ. Приёмка, архив и общие выгрузки остаются у префектуры.
 // Формат: 1 объект = 1 фотослот без азимута (по образцу «Оцифровки Лестниц»).
 import express from 'express';
 import { randomUUID } from 'node:crypto';
@@ -23,6 +22,10 @@ const PREVIEW_QUALITY = 78;
 const noFrame = (res) => res.status(404).json({ error: 'Фотослот не найден.' });
 const isPrefecture = (req) => req.user?.role === 'prefecture_admin';
 
+const holders = new Map([...DISTRICTS].map(name => ['Жилищник ' + name, name]));
+const owner = point => point.holderGroup === 'ГБУ Жилищник' ? holders.get(point.balanceHolder) : undefined;
+const canAccess = (req, point) => isPrefecture(req) || owner(point) === req.user.district;
+
 export function indexIdnSignsCatalog(raw) {
   if (raw?.version !== 1 || !Array.isArray(raw.points) || !raw.points.length) {
     throw new Error('Некорректный каталог ИДН и знаков 1.17.');
@@ -30,7 +33,8 @@ export function indexIdnSignsCatalog(raw) {
   const ids = new Set();
   const frames = new Map();
   const districts = new Map();
-  for (const point of raw.points) {
+  const points = [];
+  for (let point of raw.points) {
     const slotId = point?.slots?.[0]?.id;
     if (!point || typeof point.id !== 'string' || !point.id || ids.has(point.id)
       || !VALID_KINDS.has(point.kind)
@@ -43,12 +47,18 @@ export function indexIdnSignsCatalog(raw) {
       || 'azimuth' in point.slots[0]) {
       throw new Error('Некорректный объект ИДН/знаков 1.17: ' + String(point?.id));
     }
+    // Маршрут из кабинета приёмки и отчёт должны вести на карту исполнителя.
+    const assigned = owner(point);
+    if (assigned && assigned !== point.district) {
+      point = { ...point, sourceDistrict: point.sourceDistrict || point.district, district: assigned };
+    }
+    points.push(point);
     ids.add(point.id);
     frames.set(slotId, point);
     if (!districts.has(point.district)) districts.set(point.district, []);
     districts.get(point.district).push(point);
   }
-  return { points: raw.points, frames, districts };
+  return { points, frames, districts };
 }
 
 export async function loadIdnSignsPhotos(pool) {
@@ -168,18 +178,21 @@ export function createIdnSignsLayerRouter({
       throw error;
     }));
 
-  const prefectureOnly = (req, res, next) => {
+  router.use(authenticate, (req, res, next) => {
     res.set({
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     });
-    if (!isPrefecture(req)) {
-      return res.status(403).json({ error: 'Слой ИДН и знаков 1.17 доступен только префектуре.' });
+    if (!isPrefecture(req) && !(req.user?.role === 'district_editor' && DISTRICTS.has(req.user.district))) {
+      return res.status(403).json({ error: 'Нет доступа к заданиям ИДН и знаков.' });
     }
     next();
-  };
+  });
 
-  router.use(authenticate, prefectureOnly);
+  const prefectureOnly = (req, res, next) => {
+    if (!isPrefecture(req)) return res.status(403).json({ error: 'Операция доступна только префектуре.' });
+    next();
+  };
 
   const audit = (client, req, action, objectId, metadata) => client.query(
     'INSERT INTO audit_log (actor_user_id, action, object_key, metadata) VALUES ($1,$2,$3,$4::jsonb)',
@@ -209,10 +222,16 @@ export function createIdnSignsLayerRouter({
   router.get('/', async (req, res, next) => {
     const district = typeof req.query.district === 'string' ? req.query.district.trim() : '';
     if (!DISTRICTS.has(district)) return res.status(400).json({ error: 'Укажите район САО.' });
+    if (!isPrefecture(req) && req.user.district !== district) {
+      return res.status(403).json({ error: 'Выберите свой район.' });
+    }
     try {
       const [catalog, photos] = await Promise.all([loadCatalog(), loadIdnSignsPhotos(pool)]);
-      const points = (catalog.districts.get(district) || []).map((point) => ({
+      const visible = (catalog.districts.get(district) || []).filter(point => canAccess(req, point));
+      const ids = new Set(visible.flatMap(point => [point.id, point.asuId]));
+      const points = visible.map((point) => ({
         ...point,
+        ...(!isPrefecture(req) && !ids.has(point.nearestPairId) ? { nearestPairId: null, nearestPairM: null } : {}),
         slots: point.slots.map((slot) => idnSignSlotStatus(slot, photos.get(slot.id))),
       }));
       res.json({ district, points });
@@ -221,6 +240,18 @@ export function createIdnSignsLayerRouter({
     }
   });
 
+  // Только эти три маршрута доступны исполнителю. Проверяем слот до чтения байтов.
+  const field = express.Router();
+  field.param('frameId', async (req, res, next, id) => {
+    try {
+      const point = (await loadCatalog()).frames.get(id);
+      if (!point || !canAccess(req, point)) return noFrame(res);
+      res.locals.idnPoint = point;
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
   const district = express.Router();
 
   mountDistrictPhotoArchive(district, {
@@ -278,16 +309,16 @@ export function createIdnSignsLayerRouter({
     }
   });
 
-  district.get('/frames/:frameId/photos/:photoId', async (req, res, next) => {
+  field.get('/frames/:frameId/photos/:photoId', async (req, res, next) => {
     try {
       const { frameId, photoId } = req.params;
-      if (!UUID.test(photoId) || !(await loadCatalog()).frames.has(frameId)) return noFrame(res);
+      if (!UUID.test(photoId)) return noFrame(res);
       const { rows } = await pool.query(
         'SELECT photo_bytes, photo_mime_type FROM idn_sign_slot_photos WHERE frame_id = $1 AND id = $2 AND archived_at IS NULL',
         [frameId, photoId],
       );
       if (!rows[0]) return res.status(404).json({ error: 'Фото не найдено.' });
-      res.set('Cache-Control', 'private, max-age=86400, immutable')
+      res.set('Cache-Control', 'private, no-store')
         .set('X-Content-Type-Options', 'nosniff')
         .type(rows[0].photo_mime_type)
         .send(rows[0].photo_bytes);
@@ -296,10 +327,10 @@ export function createIdnSignsLayerRouter({
     }
   });
 
-  district.get('/frames/:frameId/photos/:photoId/preview', async (req, res, next) => {
+  field.get('/frames/:frameId/photos/:photoId/preview', async (req, res, next) => {
     try {
       const { frameId, photoId } = req.params;
-      if (!UUID.test(photoId) || !(await loadCatalog()).frames.has(frameId)) return noFrame(res);
+      if (!UUID.test(photoId)) return noFrame(res);
       const cached = await pool.query(
         `SELECT p.photo_bytes, p.photo_mime_type FROM idn_sign_photo_previews p
          JOIN idn_sign_slot_photos f ON f.id = p.photo_id
@@ -307,7 +338,7 @@ export function createIdnSignsLayerRouter({
         [photoId, frameId],
       );
       if (cached.rows[0]) {
-        return res.set('Cache-Control', 'private, max-age=86400, immutable')
+        return res.set('Cache-Control', 'private, no-store')
           .set('X-Content-Type-Options', 'nosniff')
           .type(cached.rows[0].photo_mime_type)
           .send(cached.rows[0].photo_bytes);
@@ -321,7 +352,7 @@ export function createIdnSignsLayerRouter({
       try {
         preview = await renderPreview(rows[0].photo_bytes);
       } catch {
-        return res.set('Cache-Control', 'private, max-age=3600')
+        return res.set('Cache-Control', 'private, no-store')
           .set('X-Content-Type-Options', 'nosniff')
           .type('image/jpeg')
           .send(rows[0].photo_bytes);
@@ -331,7 +362,7 @@ export function createIdnSignsLayerRouter({
          VALUES ($1,$2,'image/jpeg',$3,$4,$5) ON CONFLICT (photo_id) DO NOTHING`,
         [photoId, preview.bytes, preview.bytes.length, preview.width, preview.height],
       );
-      res.set('Cache-Control', 'private, max-age=86400, immutable')
+      res.set('Cache-Control', 'private, no-store')
         .set('X-Content-Type-Options', 'nosniff')
         .type('image/jpeg')
         .send(preview.bytes);
@@ -340,13 +371,13 @@ export function createIdnSignsLayerRouter({
     }
   });
 
-  district.put(
+  field.put(
     '/frames/:frameId/photo',
     express.raw({ type: [...PHOTO_MIME_TYPES], limit: MAX_PHOTO_BYTES }),
     async (req, res, next) => {
       try {
         const { frameId } = req.params;
-        const point = (await loadCatalog()).frames.get(frameId);
+        const point = res.locals.idnPoint;
         if (!point) return noFrame(res);
         const valid = validatePhotoUpload(req.body, req.get('content-type'));
         if (!valid.valid) return res.status(422).json({ error: valid.error });
@@ -429,6 +460,6 @@ export function createIdnSignsLayerRouter({
     }
   });
 
-  router.use('/district', district);
+  router.use('/district', field, prefectureOnly, district);
   return router;
 }

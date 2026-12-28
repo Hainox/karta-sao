@@ -164,14 +164,27 @@ async function setupDistrict(page, user) {
   return { idnRequests };
 }
 
-test('гость и районная учётка не видят слой ИДН и знаков 1.17 и не дергают его API', async ({ page }) => {
+test('гость и чужой район не видят слой ИДН и знаков 1.17 и не дергают его API', async ({ page }) => {
   const guest = await setupDistrict(page, null);
   await expect(page.locator('#idnSignsDigitizationLayer')).toBeHidden();
   expect(guest.idnRequests).toEqual([]);
 
-  const districtCtx = await setupDistrict(page, { role: 'district_editor', district: 'Войковский' });
+  const districtCtx = await setupDistrict(page, { role: 'district_editor', district: 'Сокол' });
   await expect(page.locator('#idnSignsDigitizationLayer')).toBeHidden();
   expect(districtCtx.idnRequests).toEqual([]);
+});
+
+test('ИДН своего района доступны для загрузки без приёмки и выгрузки', async ({ page }) => {
+  await setupDistrict(page, { role: 'district_editor', district: 'Войковский' });
+  const layer = page.locator('#idnSignsDigitizationLayer');
+  await layer.getByRole('checkbox', { name: /Оцифровка ИДН/ }).check();
+  await expect(layer.getByText('Скачать GeoJSON')).toBeHidden();
+  await expect(layer.getByLabel('Балансодержатель')).toBeHidden();
+  await page.locator('.idn-dot-marker').click();
+  const card = page.locator('#card');
+  await card.locator('input[type="file"]').setInputFiles({ name: 'bump.png', mimeType: 'image/png', buffer: PNG });
+  await expect(card.locator('.slot-pill')).toHaveText('На проверке');
+  await expect(card.getByRole('button', { name: /Принять фото|Отклонить|Убрать фото/ })).toHaveCount(0);
 });
 
 test('префектура включает слой, фильтрует, проверяет ссылки, грузит/принимает/снимает фото и очищает слой при выходе', async ({ page }) => {

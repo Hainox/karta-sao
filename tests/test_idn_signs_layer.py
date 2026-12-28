@@ -29,18 +29,18 @@ def test_district_pages_template_sidewalk_bridge_and_review_wire_idn_signs():
     for needle in (
         "map-fallback.js?v=20261225-idn",
         "point-popover.js?v=20261225-idn",
-        "idn-signs-layer.css?v=20261225-v3",
-        "idn-signs-layer.js?v=20261225-v3",
+        "idn-signs-layer.css?v=20261228-gbu",
+        "idn-signs-layer.js?v=20261228-gbu",
         "sidewalk-shoot-layer.js?v=20261225-idn2",
-        "state.sidewalkLayer.setIdnSignsVisible?.(isPrefecture());",
+        "state.sidewalkLayer.setIdnSignsVisible?.(isPrefecture() || isDistrictEditor());",
     ):
         assert needle in template, f"Шаблон без {needle}"
 
     for slug in ALL_16_SLUGS:
         page = (ROOT / "districts" / f"{slug}.html").read_text(encoding="utf-8")
-        assert "idn-signs-layer.css?v=20261225-v3" in page, slug
-        assert "idn-signs-layer.js?v=20261225-v3" in page, slug
-        assert "setIdnSignsVisible?.(isPrefecture())" in page, slug
+        assert "idn-signs-layer.css?v=20261228-gbu" in page, slug
+        assert "idn-signs-layer.js?v=20261228-gbu" in page, slug
+        assert "setIdnSignsVisible?.(isPrefecture() || isDistrictEditor())" in page, slug
 
     sidewalk_js = (ROOT / "districts" / "sidewalk-shoot-layer.js").read_text(encoding="utf-8")
     assert "initIdnSignsLayer" in sidewalk_js
